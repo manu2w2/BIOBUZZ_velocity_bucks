@@ -9,7 +9,6 @@ public class ShooterCommand extends CommandBase {
   private final ShooterSubsystem shooter;
   private final BooleanSupplier toggleButton;
   private boolean wasPressed;
-  private boolean enabled;
 
   public ShooterCommand(ShooterSubsystem shooter, BooleanSupplier toggleButton) {
     this.shooter = shooter;
@@ -19,7 +18,6 @@ public class ShooterCommand extends CommandBase {
 
   @Override
   public void initialize() {
-    enabled = false;
     wasPressed = toggleButton.getAsBoolean();
     shooter.stop();
   }
@@ -28,24 +26,23 @@ public class ShooterCommand extends CommandBase {
   public void execute() {
     boolean pressed = toggleButton.getAsBoolean();
     if (pressed && !wasPressed) {
-      if (enabled) {
+      if (shooter.getTargetRpm() > 0) {
         shooter.stop();
-        enabled = false;
       } else {
         double rpm = RobotConstants.SHOOTER_TARGET_RPM;
         if (Double.isFinite(rpm) && rpm > 0 && rpm <= RobotConstants.SHOOTER_FREE_SPEED_RPM) {
           shooter.setTargetRpm(rpm);
-          enabled = true;
         }
       }
     }
     wasPressed = pressed;
-    if (enabled) shooter.update();
+    if (shooter.getTargetRpm() > 0) {
+      shooter.update();
+    }
   }
 
   @Override
   public void end(boolean interrupted) {
-    enabled = false;
     shooter.stop();
   }
 }

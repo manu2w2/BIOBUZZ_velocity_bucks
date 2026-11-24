@@ -9,10 +9,6 @@ public final class TurretConfig {
 
   public static String motorName = "turretMotor";
   public static boolean inverted = false;
-  // Reserved for vision integration; negative values mean not configured.
-  public static String limelightName = "limelight";
-  public static int limelightPipeline = -1;
-  public static int limelightTagId = -1;
   public static double motorTicksPerRevolution = 28.0;
   public static double gearboxRatio3 = 2.89;
   public static double gearboxRatio4 = 3.61;

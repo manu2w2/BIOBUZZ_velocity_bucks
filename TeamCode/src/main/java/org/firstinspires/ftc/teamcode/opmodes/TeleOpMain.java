@@ -23,15 +23,15 @@ public abstract class TeleOpMain extends CommandOpMode {
   private TurretSubsystem turretSubsystem;
   private PinpointSubsystem pinpointSubsystem;
   private TurretAimCommand turretCommand;
-  private GamepadEx driverGamepad, operatorGamepad;
   private String turretStatus = "Configurar odometria y objetivos; reiniciar OpMode";
 
   protected abstract boolean isRedAlliance();
 
-  @Override public void initialize() {
+  @Override
+  public void initialize() {
     reset();
-    driverGamepad = new GamepadEx(gamepad1);
-    operatorGamepad = new GamepadEx(gamepad2);
+    GamepadEx driverGamepad = new GamepadEx(gamepad1);
+    GamepadEx operatorGamepad = new GamepadEx(gamepad2);
     driveSubsystem = new DriveSubsystem(hardwareMap);
     intakeSubsystem = new IntakeSubsystem(hardwareMap);
     shooterSubsystem = new ShooterSubsystem(hardwareMap);
@@ -49,13 +49,14 @@ public abstract class TeleOpMain extends CommandOpMode {
         turretStatus = "No se pudo inicializar torreta/Pinpoint: revisar hardware";
       }
     }
-    configureCommands();
+    configureCommands(driverGamepad);
     telemetry.addData("Alianza", isRedAlliance() ? "Roja" : "Azul");
     telemetry.addData("Torreta", turretStatus);
     telemetry.update();
   }
 
-  @Override public void initialize_loop() {
+  @Override
+  public void initialize_loop() {
     if (pinpointSubsystem != null) {
       try {
         telemetry.addData("Pinpoint", pinpointSubsystem.readPose() == null
@@ -68,11 +69,12 @@ public abstract class TeleOpMain extends CommandOpMode {
     telemetry.update();
   }
 
-  @Override public void preRun() {
+  @Override
+  public void preRun() {
     if (pinpointSubsystem != null) pinpointSubsystem.finishInitialization();
   }
 
-  private void configureCommands() {
+  private void configureCommands(GamepadEx driverGamepad) {
     driveSubsystem.setDefaultCommand(new DriveCommand(driveSubsystem,
         driverGamepad::getLeftX, driverGamepad::getLeftY, driverGamepad::getRightX));
     intakeSubsystem.setDefaultCommand(new IntakeCommand(intakeSubsystem,
@@ -82,7 +84,8 @@ public abstract class TeleOpMain extends CommandOpMode {
         () -> driverGamepad.getButton(GamepadKeys.Button.X)));
   }
 
-  @Override public void run() {
+  @Override
+  public void run() {
     super.run();
     telemetry.addData("Alianza", isRedAlliance() ? "Roja" : "Azul");
     telemetry.addData("Torreta", turretCommand == null ? turretStatus : turretCommand.getStatus());
@@ -102,15 +105,22 @@ public abstract class TeleOpMain extends CommandOpMode {
     telemetry.update();
   }
 
-  @Override public void end() {
-    try { CommandScheduler.getInstance().cancelAll(); }
-    finally {
-      try { if (turretSubsystem != null) turretSubsystem.stop(); }
-      finally {
-        try { if (shooterSubsystem != null) shooterSubsystem.stop(); }
-        finally {
-          try { if (intakeSubsystem != null) intakeSubsystem.stop(); }
-          finally { if (driveSubsystem != null) driveSubsystem.stop(); }
+  @Override
+  public void end() {
+    try {
+      CommandScheduler.getInstance().cancelAll();
+    } finally {
+      try {
+        if (turretSubsystem != null) turretSubsystem.stop();
+      } finally {
+        try {
+          if (shooterSubsystem != null) shooterSubsystem.stop();
+        } finally {
+          try {
+            if (intakeSubsystem != null) intakeSubsystem.stop();
+          } finally {
+            if (driveSubsystem != null) driveSubsystem.stop();
+          }
         }
       }
     }

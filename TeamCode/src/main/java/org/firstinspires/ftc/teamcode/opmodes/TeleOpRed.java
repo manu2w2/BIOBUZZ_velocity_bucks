@@ -4,5 +4,8 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 @TeleOp(name = "SolversLib: TeleOp Rojo", group = "TeleOp")
 public class TeleOpRed extends TeleOpMain {
-  @Override protected boolean isRedAlliance() { return true; }
+  @Override
+  protected boolean isRedAlliance() {
+    return true;
+  }
 }

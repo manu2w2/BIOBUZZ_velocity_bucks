@@ -25,7 +25,7 @@ public class IntakeSubsystem extends SubsystemBase {
     return motor;
   }
 
-  public void setPower(double power) {
+  private void setPower(double power) {
     intakeMotor.set(power);
     transferMotor.set(power);
   }

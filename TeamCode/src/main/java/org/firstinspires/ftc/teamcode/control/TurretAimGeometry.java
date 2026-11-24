@@ -25,7 +25,9 @@ public final class TurretAimGeometry {
     double pivotY = robotY + turretForward * Math.sin(heading) + turretLeft * Math.cos(heading);
     double dx = targetX - pivotX;
     double dy = targetY - pivotY;
-    if (Math.hypot(dx, dy) < 1e-9) return Double.NaN;
+    if (Math.hypot(dx, dy) < 1e-9) {
+      return Double.NaN;
+    }
     double angle = Math.toDegrees(Math.atan2(dy, dx)) - headingDegrees - turretZeroDegrees;
     return ((angle + 180.0) % 360.0 + 360.0) % 360.0 - 180.0;
   }

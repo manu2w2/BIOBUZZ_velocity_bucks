@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.constants;
 
 import com.bylazar.configurables.annotations.Configurable;
+import java.util.Arrays;
 
 /** Field coordinates are inches; heading and turret mounting angles are CCW degrees. */
 @Configurable
@@ -23,16 +24,20 @@ public final class OdometryAimConfig {
   public static boolean splitOnX = true;
   public static double splitCoordinateInches = 0;
   public static boolean rightOnGreaterSide = true;
-  public static double redLeftX = 0, redLeftY = 0, redRightX = 0, redRightY = 0;
-  public static double blueLeftX = 0, blueLeftY = 0, blueRightX = 0, blueRightY = 0;
+  public static double redLeftX = 0;
+  public static double redLeftY = 0;
+  public static double redRightX = 0;
+  public static double redRightY = 0;
+  public static double blueLeftX = 0;
+  public static double blueLeftY = 0;
+  public static double blueRightX = 0;
+  public static double blueRightY = 0;
 
   public static boolean valid() {
-    double[] values = {xPodOffsetMm, yPodOffsetMm, initialXInches, initialYInches,
-        initialHeadingDegrees, turretForwardInches, turretLeftInches, turretZeroDegrees,
-        splitCoordinateInches, redLeftX, redLeftY, redRightX, redRightY,
-        blueLeftX, blueLeftY, blueRightX, blueRightY};
-    if (!measuredConfigurationConfirmed || pinpointName == null || pinpointName.trim().isEmpty()) return false;
-    for (double value : values) if (!Double.isFinite(value)) return false;
+    if (!measuredConfigurationConfirmed || pinpointName == null || pinpointName.trim().isEmpty()) {
+      return false;
+    }
+    for (double value : numericValues()) if (!Double.isFinite(value)) return false;
     return (redLeftX != redRightX || redLeftY != redRightY)
         && (blueLeftX != blueRightX || blueLeftY != blueRightY);
   }
@@ -40,9 +45,13 @@ public final class OdometryAimConfig {
   /** Snapshot used to stop tracking if field calibration changes during an OpMode. */
   public static String signature() {
     return pinpointName + ":" + reverseX + ":" + reverseY + ":" + splitOnX + ":" + rightOnGreaterSide
-        + java.util.Arrays.toString(new double[] {xPodOffsetMm, yPodOffsetMm, initialXInches,
-        initialYInches, initialHeadingDegrees, turretForwardInches, turretLeftInches,
-        turretZeroDegrees, splitCoordinateInches, redLeftX, redLeftY, redRightX, redRightY,
-        blueLeftX, blueLeftY, blueRightX, blueRightY});
+        + Arrays.toString(numericValues());
+  }
+
+  private static double[] numericValues() {
+    return new double[] {xPodOffsetMm, yPodOffsetMm, initialXInches, initialYInches,
+        initialHeadingDegrees, turretForwardInches, turretLeftInches, turretZeroDegrees,
+        splitCoordinateInches, redLeftX, redLeftY, redRightX, redRightY,
+        blueLeftX, blueLeftY, blueRightX, blueRightY};
   }
 }

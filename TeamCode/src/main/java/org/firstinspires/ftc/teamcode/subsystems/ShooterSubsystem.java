@@ -50,9 +50,15 @@ public class ShooterSubsystem extends SubsystemBase {
     motor.set(outputPower);
   }
 
-  public double getTargetRpm() { return targetRpm; }
-  public double getVelocityRpm() { return measuredRpm; }
-  public double getOutputPower() { return outputPower; }
+  public double getTargetRpm() {
+    return targetRpm;
+  }
+  public double getVelocityRpm() {
+    return measuredRpm;
+  }
+  public double getOutputPower() {
+    return outputPower;
+  }
 
   public void stop() {
     targetRpm = 0;

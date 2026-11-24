@@ -38,7 +38,9 @@ public class TurretSubsystem extends SubsystemBase {
   public boolean confirmCenter() {
     stop();
     double ticks = configuredTicksPerTurn();
-    if (!validGeometry(ticks) || !motorName.equals(TurretConfig.motorName)) return false;
+    if (!validGeometry(ticks) || !motorName.equals(TurretConfig.motorName)) {
+      return false;
+    }
     motor.setInverted(TurretConfig.inverted);
     centerTicks = motor.getCurrentPosition();
     ticksPerTurn = ticks;
@@ -86,11 +88,18 @@ public class TurretSubsystem extends SubsystemBase {
     motor.set(0);
   }
 
-  public boolean isCalibrated() { return isCalibrationValid(); }
-  public boolean hasTarget() { return hasTarget; }
-  public double getCurrentDegrees() { return currentDegrees; }
-  public double getTargetDegrees() { return targetDegrees; }
-  public double getOutput() { return output; }
+  public boolean isCalibrated() {
+    return isCalibrationValid();
+  }
+  public double getCurrentDegrees() {
+    return currentDegrees;
+  }
+  public double getTargetDegrees() {
+    return targetDegrees;
+  }
+  public double getOutput() {
+    return output;
+  }
 
   private boolean isCalibrationValid() {
     double configuredTicks = configuredTicksPerTurn();

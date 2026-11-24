@@ -15,7 +15,9 @@ public class PinpointSubsystem extends SubsystemBase {
   private boolean initializationClosed;
 
   public PinpointSubsystem(HardwareMap hardwareMap) {
-    if (!OdometryAimConfig.valid()) throw new IllegalStateException("Odometry not configured");
+    if (!OdometryAimConfig.valid()) {
+      throw new IllegalStateException("Odometry not configured");
+    }
     configurationSignature = OdometryAimConfig.signature();
     pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, OdometryAimConfig.pinpointName);
     pinpoint.setOffsets(OdometryAimConfig.xPodOffsetMm, OdometryAimConfig.yPodOffsetMm, DistanceUnit.MM);
@@ -27,15 +29,23 @@ public class PinpointSubsystem extends SubsystemBase {
     pinpoint.resetPosAndIMU();
   }
 
-  public void finishInitialization() { initializationClosed = true; }
+  public void finishInitialization() {
+    initializationClosed = true;
+  }
 
   /** Returns null if the pose is not trustworthy or configuration was changed. */
   public Pose2D readPose() {
-    if (!OdometryAimConfig.valid() || !configurationSignature.equals(OdometryAimConfig.signature())) return null;
+    if (!OdometryAimConfig.valid() || !configurationSignature.equals(OdometryAimConfig.signature())) {
+      return null;
+    }
     pinpoint.update();
-    if (pinpoint.getDeviceStatus() != GoBildaPinpointDriver.DeviceStatus.READY) return null;
+    if (pinpoint.getDeviceStatus() != GoBildaPinpointDriver.DeviceStatus.READY) {
+      return null;
+    }
     if (!poseInitialized) {
-      if (initializationClosed) return null;
+      if (initializationClosed) {
+        return null;
+      }
       pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, OdometryAimConfig.initialXInches,
           OdometryAimConfig.initialYInches, AngleUnit.DEGREES, OdometryAimConfig.initialHeadingDegrees));
       poseInitialized = true;
