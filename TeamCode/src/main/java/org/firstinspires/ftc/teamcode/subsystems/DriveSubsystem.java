@@ -24,9 +24,10 @@ public class DriveSubsystem extends SubsystemBase {
   private Motor configureMotor(HardwareMap hardwareMap, String name) {
     Motor motor = new Motor(hardwareMap, name);
     motor.motor.setPower(0);
-    motor.setInverted(false);
+    motor.setInverted(true);
     motor.motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
     motor.setRunMode(Motor.RunMode.RawPower);
+    motor.setZeroPowerBehavior(Motor.ZeroPowerBehavior.BRAKE);
     return motor;
   }
 

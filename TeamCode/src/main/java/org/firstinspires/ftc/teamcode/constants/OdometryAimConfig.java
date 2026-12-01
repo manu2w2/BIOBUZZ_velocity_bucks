@@ -10,8 +10,8 @@ public final class OdometryAimConfig {
   // Set true only after measuring every value and testing the coordinate convention.
   public static boolean measuredConfigurationConfirmed = false;
   public static String pinpointName = "pinpoint";
-  public static double xPodOffsetMm = 0;
-  public static double yPodOffsetMm = 0;
+  public static double xPodOffsetMm = -37.450;
+  public static double yPodOffsetMm = -174.705;
   public static boolean reverseX = false;
   public static boolean reverseY = false;
   public static double initialXInches = 0;
@@ -24,14 +24,14 @@ public final class OdometryAimConfig {
   public static boolean splitOnX = true;
   public static double splitCoordinateInches = 0;
   public static boolean rightOnGreaterSide = true;
-  public static double redLeftX = 0;
-  public static double redLeftY = 0;
-  public static double redRightX = 0;
-  public static double redRightY = 0;
-  public static double blueLeftX = 0;
-  public static double blueLeftY = 0;
-  public static double blueRightX = 0;
-  public static double blueRightY = 0;
+  public static double redLeftX = 58;
+  public static double redLeftY = 58;
+  public static double redRightX = 58;
+  public static double redRightY = 84;
+  public static double blueLeftX = 84;
+  public static double blueLeftY = 58;
+  public static double blueRightX = 84;
+  public static double blueRightY = 84;
 
   public static boolean valid() {
     if (!measuredConfigurationConfirmed || pinpointName == null || pinpointName.trim().isEmpty()) {

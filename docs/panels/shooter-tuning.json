@@ -1,0 +1,34 @@
+{
+  "name": "Shooter Tuning",
+  "navlets": [],
+  "widgets": [
+    {
+      "x": 0,
+      "y": 0,
+      "w": 10,
+      "h": 6,
+      "widgets": [{ "pluginID": "com.bylazar.graph", "widgetID": "Graph" }]
+    },
+    {
+      "x": 0,
+      "y": 6,
+      "w": 10,
+      "h": 6,
+      "widgets": [{ "pluginID": "com.bylazar.graph", "widgetID": "Graph" }]
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "w": 6,
+      "h": 6,
+      "widgets": [{ "pluginID": "com.bylazar.configurables", "widgetID": "Configurables" }]
+    },
+    {
+      "x": 10,
+      "y": 6,
+      "w": 6,
+      "h": 6,
+      "widgets": [{ "pluginID": "com.bylazar.telemetry", "widgetID": "Telemetry" }]
+    }
+  ]
+}

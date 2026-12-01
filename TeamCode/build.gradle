@@ -43,6 +43,8 @@ repositories {
 }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.mockito:mockito-core:5.14.2'
     implementation project(':FtcRobotController')
     annotationProcessor files('lib/OpModeAnnotationProcessor.jar')
 
@@ -52,11 +54,13 @@ dependencies {
     implementation "org.solverslib:pedroPathing:0.3.6" // pedroPathing
     implementation "org.solverslib:photon:0.3.6" // photon is optional (see docs for more info)
 
-    implementation "com.acmerobotics.dashboard:dashboard:0.6.0" // FTC Dashboard
+    implementation "com.acmerobotics.dashboard:dashboard:0.5.1" // FTC Dashboard
 
     // Pedro Pathing
     implementation 'com.pedropathing:revhub:3.0.2'
     implementation 'com.pedropathing:tuning:1.0.3' // AutoTune (see Tuning.java)
+    // Sloth already provides Sinister at runtime. TeamCode uses its @Pinned annotation.
+    compileOnly 'dev.frozenmilk:Sinister:2.3.0'
 
     // Panels Dashboard
     implementation "com.bylazar:fullpanels:1.0.12"

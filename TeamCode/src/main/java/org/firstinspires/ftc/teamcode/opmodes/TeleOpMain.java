@@ -1,25 +1,42 @@
 package org.firstinspires.ftc.teamcode.opmodes;
 
+import com.bylazar.telemetry.TelemetryManager;
 import com.seattlesolvers.solverslib.command.CommandOpMode;
 import com.seattlesolvers.solverslib.command.CommandScheduler;
-import com.seattlesolvers.solverslib.gamepad.GamepadEx;
-import com.seattlesolvers.solverslib.gamepad.GamepadKeys;
+import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.commands.DriveCommand;
 import org.firstinspires.ftc.teamcode.commands.IntakeCommand;
 import org.firstinspires.ftc.teamcode.commands.ShooterCommand;
+import org.firstinspires.ftc.teamcode.commands.TopeCommand;
 import org.firstinspires.ftc.teamcode.commands.TurretAimCommand;
 import org.firstinspires.ftc.teamcode.constants.OdometryAimConfig;
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
+import org.firstinspires.ftc.teamcode.constants.ShooterConfig;
+import org.firstinspires.ftc.teamcode.control.ShooterRecovery;
 import org.firstinspires.ftc.teamcode.subsystems.DriveSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.PinpointSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.TopeSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;
 
 public abstract class TeleOpMain extends CommandOpMode {
+  private static final String[] SHOT_ROWS = {
+      "Ultimo (caida / recuperacion / saturacion)",
+      "Penultimo (caida / recuperacion / saturacion)",
+      "Antepenultimo (caida / recuperacion / saturacion)"
+  };
+  private final ShooterPanels shooterPanels = new ShooterPanels();
+  private final ShooterTrace shooterTrace = new ShooterTrace();
+  private final ShooterRecovery shot = new ShooterRecovery();
+  private TeleOpControls controls;
+  private IntakeCommand intakeCommand;
   private DriveSubsystem driveSubsystem;
   private IntakeSubsystem intakeSubsystem;
   private ShooterSubsystem shooterSubsystem;
+  private TransferSubsystem transferSubsystem;
+  private TopeSubsystem topeSubsystem;
   private TurretSubsystem turretSubsystem;
   private PinpointSubsystem pinpointSubsystem;
   private TurretAimCommand turretCommand;
@@ -30,29 +47,39 @@ public abstract class TeleOpMain extends CommandOpMode {
   @Override
   public void initialize() {
     reset();
-    GamepadEx driverGamepad = new GamepadEx(gamepad1);
-    GamepadEx operatorGamepad = new GamepadEx(gamepad2);
-    driveSubsystem = new DriveSubsystem(hardwareMap);
-    intakeSubsystem = new IntakeSubsystem(hardwareMap);
-    shooterSubsystem = new ShooterSubsystem(hardwareMap);
-    if (OdometryAimConfig.valid()) {
-      try {
-        turretSubsystem = new TurretSubsystem(hardwareMap);
-        pinpointSubsystem = new PinpointSubsystem(hardwareMap);
-        turretCommand = new TurretAimCommand(turretSubsystem, pinpointSubsystem,
-            () -> operatorGamepad.getButton(GamepadKeys.Button.Y),
-            () -> operatorGamepad.getButton(GamepadKeys.Button.RIGHT_BUMPER), isRedAlliance());
-        turretSubsystem.setDefaultCommand(turretCommand);
-        turretStatus = "Mantener robot quieto; confirmar centro con Y";
-      } catch (RuntimeException e) {
-        if (turretSubsystem != null) turretSubsystem.stop();
-        turretStatus = "No se pudo inicializar torreta/Pinpoint: revisar hardware";
-      }
-    }
-    configureCommands(driverGamepad);
+    controls = new TeleOpControls(gamepad1, gamepad2);
+    initializeSubsystems();
+    initializeTurretAndPinpoint();
+    configureCommands();
     telemetry.addData("Alianza", isRedAlliance() ? "Roja" : "Azul");
-    telemetry.addData("Torreta", turretStatus);
-    telemetry.update();
+    showInitializationStatus();
+  }
+
+  private void initializeSubsystems() {
+    driveSubsystem = new DriveSubsystem(hardwareMap);
+    // Register the shooter before the intake and tope so they see its updated target.
+    shooterSubsystem = new ShooterSubsystem(hardwareMap);
+    intakeSubsystem = new IntakeSubsystem(hardwareMap);
+    transferSubsystem = new TransferSubsystem(hardwareMap);
+    topeSubsystem = new TopeSubsystem(hardwareMap, RobotConstants.TOPE_REST_POSITION,
+        RobotConstants.TOPE_ACTIVE_POSITION);
+  }
+
+  private void initializeTurretAndPinpoint() {
+    try {
+      turretSubsystem = new TurretSubsystem(hardwareMap);
+      if (!OdometryAimConfig.valid()) return;
+
+      pinpointSubsystem = new PinpointSubsystem(hardwareMap);
+      turretCommand = new TurretAimCommand(turretSubsystem, pinpointSubsystem,
+          controls::confirmTurretCenterPressed,
+          controls::toggleTrackingPressed, controls::toggleTurretPausePressed, isRedAlliance());
+      turretSubsystem.setDefaultCommand(turretCommand);
+      turretStatus = "Mantener robot quieto; confirmar centro con Y";
+    } catch (RuntimeException e) {
+      if (turretSubsystem != null) turretSubsystem.stop();
+      turretStatus = "No se pudo inicializar torreta/Pinpoint: revisar hardware";
+    }
   }
 
   @Override
@@ -65,28 +92,74 @@ public abstract class TeleOpMain extends CommandOpMode {
         telemetry.addData("Pinpoint", "Error de lectura; seguimiento deshabilitado");
       }
     }
+    showInitializationStatus();
+  }
+
+  private void showInitializationStatus() {
     telemetry.addData("Torreta", turretStatus);
+    telemetry.addData("Tope", topeSubsystem.getStatus());
+    telemetry.addData("Shooter configurado (RPM)", ShooterConfig.SHOOTER_TARGET_RPM);
     telemetry.update();
   }
 
   @Override
   public void preRun() {
+    controls.start();
+    if (ShooterConfig.recordTrace) {
+      shooterTrace.start(AppUtil.ROBOT_DATA_DIR, System.nanoTime() * 1e-9);
+    }
     if (pinpointSubsystem != null) pinpointSubsystem.finishInitialization();
   }
 
-  private void configureCommands(GamepadEx driverGamepad) {
+  private void configureCommands() {
     driveSubsystem.setDefaultCommand(new DriveCommand(driveSubsystem,
-        driverGamepad::getLeftX, driverGamepad::getLeftY, driverGamepad::getRightX));
-    intakeSubsystem.setDefaultCommand(new IntakeCommand(intakeSubsystem,
-        () -> driverGamepad.getButton(GamepadKeys.Button.A),
-        () -> driverGamepad.getButton(GamepadKeys.Button.B)));
+        controls::strafe, controls::forward, controls::turn));
     shooterSubsystem.setDefaultCommand(new ShooterCommand(shooterSubsystem,
-        () -> driverGamepad.getButton(GamepadKeys.Button.X)));
+        controls::toggleShooterPressed, controls::fireRequested));
+    intakeCommand = new IntakeCommand(intakeSubsystem, transferSubsystem,
+        controls::toggleIntakePressed, controls::reverseIntakeHeld, this::canFire);
+    intakeSubsystem.setDefaultCommand(intakeCommand);
+    topeSubsystem.setDefaultCommand(new TopeCommand(topeSubsystem, this::canFire));
+  }
+
+  private boolean canFire() {
+    return controls.fireRequested() && shooterSubsystem.isActive() && shooterSubsystem.validReading();
   }
 
   @Override
   public void run() {
+    controls.sampleFireTrigger();
     super.run();
+    recordShot();
+    showRunningStatus();
+  }
+
+  private void recordShot() {
+    double now = System.nanoTime() * 1e-9;
+    boolean request = controls.fireRequested();
+    shooterTrace.sample(now, shooterSubsystem, request);
+    double rpm = shooterSubsystem.validReading() ? shooterSubsystem.getVelocityRpm() : Double.NaN;
+    shot.sample(now, request, rpm, shooterSubsystem.getTargetRpm(),
+        ShooterConfig.settlingBandPercent,
+        shooterSubsystem.getOutputPower() >= RobotConstants.SHOOTER_MAX_POWER);
+    TelemetryManager panel = shooterPanels.begin(now, shooterSubsystem);
+    if (panel == null) return;
+    panel.addData("Configurado_TeleOp_RPM", ShooterConfig.SHOOTER_TARGET_RPM);
+    panel.addData("Solicitud_alimentacion", request ? 1 : 0);
+    panel.addData("RPM_previas", shot.before);
+    panel.addData("RPM_minimas", shot.minimum);
+    panel.addData("Caida_RPM", shot.drop);
+    panel.addData("Recuperacion_s", shot.recovery);
+    panel.addData("Limite durante intervalo", shot.reachedLimit);
+    for (int age = SHOT_ROWS.length - 1; age >= 0; age--) {
+      String summary = shot.summary(age);
+      if (summary != null) panel.addData(SHOT_ROWS[age], summary);
+    }
+    if (!shooterTrace.status().isEmpty()) panel.addData("CSV", shooterTrace.status());
+    panel.update();
+  }
+
+  private void showRunningStatus() {
     telemetry.addData("Alianza", isRedAlliance() ? "Roja" : "Azul");
     telemetry.addData("Torreta", turretCommand == null ? turretStatus : turretCommand.getStatus());
     if (turretCommand != null) {
@@ -98,31 +171,42 @@ public abstract class TeleOpMain extends CommandOpMode {
           turretSubsystem.getCurrentDegrees(), turretSubsystem.getTargetDegrees());
       telemetry.addData("Torreta potencia", turretSubsystem.getOutput());
     }
+    telemetry.addData("Shooter configurado (RPM)", ShooterConfig.SHOOTER_TARGET_RPM);
     telemetry.addData("Shooter objetivo (RPM)", shooterSubsystem.getTargetRpm());
     telemetry.addData("Shooter velocidad (RPM)", shooterSubsystem.getVelocityRpm());
+    if (!shooterSubsystem.fault().isEmpty()) telemetry.addData("Shooter sensor", shooterSubsystem.fault());
     telemetry.addData("Shooter potencia", shooterSubsystem.getOutputPower());
+    telemetry.addData("Intake / Transfer", intakeCommand.getStatus());
+    telemetry.addData("Tope", topeSubsystem.getStatus());
     telemetry.addData("Potencia maxima chasis", RobotConstants.DRIVE_MAX_POWER);
     telemetry.update();
   }
 
   @Override
   public void end() {
-    try {
-      CommandScheduler.getInstance().cancelAll();
-    } finally {
+    stopAll(
+        () -> CommandScheduler.getInstance().cancelAll(),
+        transferSubsystem == null ? null : transferSubsystem::stop,
+        shooterSubsystem == null ? null : shooterSubsystem::stop,
+        topeSubsystem == null ? null : topeSubsystem::stop,
+        turretSubsystem == null ? null : turretSubsystem::stop,
+        intakeSubsystem == null ? null : intakeSubsystem::stop,
+        driveSubsystem == null ? null : driveSubsystem::stop,
+        shooterTrace::stop);
+  }
+
+  private static void stopAll(Runnable... actions) {
+    // Attempt every stop and propagate the last failure, as in nested finally blocks.
+    Throwable lastFailure = null;
+    for (Runnable action : actions) {
+      if (action == null) continue;
       try {
-        if (turretSubsystem != null) turretSubsystem.stop();
-      } finally {
-        try {
-          if (shooterSubsystem != null) shooterSubsystem.stop();
-        } finally {
-          try {
-            if (intakeSubsystem != null) intakeSubsystem.stop();
-          } finally {
-            if (driveSubsystem != null) driveSubsystem.stop();
-          }
-        }
+        action.run();
+      } catch (RuntimeException | Error failure) {
+        lastFailure = failure;
       }
     }
+    if (lastFailure instanceof RuntimeException) throw (RuntimeException) lastFailure;
+    if (lastFailure instanceof Error) throw (Error) lastFailure;
   }
 }

@@ -1,6 +1,19 @@
 # TeleOp, hardware y dependencias
 
-Estado revisado el 17 de noviembre de 2026. Orden de desarrollo: chasis y parada → intake → torreta → shooter → coordinación. Arquitectura: OpModes → comandos → subsistemas → hardware; los nombres y potencias están en `RobotConstants`.
+Controles revisados el 26 de noviembre de 2026. Orden de desarrollo: chasis y parada → intake → torreta → shooter → coordinación. Arquitectura: OpModes → comandos → subsistemas → hardware; los nombres y potencias están en `RobotConstants`.
+
+## Dónde hacer un cambio
+
+| Cambio | Archivo o paquete |
+| --- | --- |
+| Botón, eje o mando de los TeleOp Rojo y Azul | `opmodes/TeleOpControls.java` |
+| Prioridad entre alimentar, invertir y recoger | `commands/IntakeCommand.java` |
+| Dirección, modo o escritura de un actuador | Clase del mecanismo en `subsystems` |
+| Nombre de hardware, potencia o calibración | `constants/RobotConstants.java`, `TurretConfig.java` y `OdometryAimConfig.java` |
+| Fórmula de velocidad o geometría de apuntado | `control` |
+| Prueba seleccionable en la Driver Station | `opmodes/pruebas/ServoTest.java` y `ShooterFreeSpeedTest.java` |
+
+**Recorrido del gatillo izquierdo.** `TeleOpControls` toma una lectura por ciclo, con umbral del 50 %. `ShooterCommand` ejecuta primero y solicita el objetivo de RPM. Cuando el objetivo se acepta, `TopeCommand` abre el tope e `IntakeCommand` llama a ambos métodos `feed()` salvo que X esté sostenida. Esto ocurre en el mismo ciclo, aunque la rueda todavía esté acelerando.
 
 ## Chasis y controles
 
@@ -13,11 +26,61 @@ Seleccionar **SolversLib: TeleOp Rojo** o **SolversLib: TeleOp Azul**. Gamepad 1
 | Trasero izquierdo | `back_left` | 3 |
 | Trasero derecho | `back_right` | 4 |
 
-Estos nombres reflejan el código, no una inspección física. Los cuatro motores se configuran en `FORWARD`, `RUN_WITHOUT_ENCODER` y `RawPower`; `MecanumDrive` invierte la salida derecha. Potencia máxima inicial: 0.25 (`DRIVE_MAX_POWER`). Verificar cableado, montaje y sentido antes de cambiarla.
+Estos nombres reflejan el código, no una inspección física. Los cuatro motores usan `setInverted(true)`, `RUN_WITHOUT_ENCODER` y `RawPower`. `MecanumDrive` aplica la inversión de la salida derecha. La potencia máxima configurada en `DRIVE_MAX_POWER` es 0.90. Verificar cableado, montaje y sentido antes de cambiarla.
 
-El intake frontal usa `intakeMotor` y el transfer usa `transferMotor` en la configuración del Robot Controller. Ambos se inicializan en `FORWARD`, `RUN_WITHOUT_ENCODER`, `RawPower` y potencia cero, y reciben la misma potencia. Mantener A para intake y B para invertir; al soltar o pulsar ambos se detienen. La potencia inicial es 0.25 (`INTAKE_POWER`). El sentido lógico igual no garantiza giro físico igual: verificar montaje y cableado. La torreta usa un motor HD Hex con encoder, transmisión aproximada 22.20:1 y límites provisionales de ±90°. El control por Pinpoint requiere configurar y confirmar la geometría; ver `TORRETA_INVESTIGACION.md`. El shooter usa un REV HD Hex con encoder y transmisión 1:1; configurar `shooterMotor` con el tipo y reducción correctos en el Robot Controller; el cálculo usa 28 cuentas por vuelta para el motor sin caja. REV especifica 6000 RPM en vacío, no como velocidad objetivo ([REV](https://www.revrobotics.com/rev-41-1291/)). La velocidad objetivo `SHOOTER_TARGET_RPM` es 3500 RPM. X alterna encendido y apagado, y STOP detiene el motor. La telemetría muestra objetivo y velocidad medida en RPM, además de potencia. El motor usa `MotorEx` de SolversLib en `RawPower`; el control es FF + PD propio con `RUN_WITHOUT_ENCODER`: potencia = kF × objetivo + kP × error − kD × aceleración medida filtrada, limitada entre 0 y 1. Las ganancias iniciales en `RobotConstants` son estimaciones sin ajustar; kF se aproxima con la velocidad nominal sin carga, sin compensación de voltaje. Deben ajustarse físicamente y comprobarse con y sin carga. La rueda gira libremente al parar (FLOAT).
+### Intake, transfer, shooter y tope
+
+| Mando 1 | Acción |
+| --- | --- |
+| Bumper izquierdo | Alterna la recogida con ambos motores a magnitud 0.90. Las pulsaciones durante reversa se ignoran. |
+| Bumper derecho | Alterna el encendido manual del shooter. |
+| Gatillo izquierdo sostenido | Solicita encender el shooter. Con objetivo aceptado, abre el tope y alimenta a magnitud 0.60. Al soltar, cierra el tope, termina la alimentación y el shooter sigue encendido solo si el toggle manual está activo. Un gatillo sostenido en START se habilita al soltarlo. |
+| B sostenida | Invierte ambos motores a magnitud 0.90. Al soltar, recupera el modo que corresponda. |
+| A | Alterna la pausa de la torreta. En pausa, el motor aplica `BRAKE` a potencia cero desde el ángulo alcanzado. Al salir, reanuda el seguimiento previo si la pose sigue siendo válida. |
+
+La prioridad es reversa, alimentación, recogida y parada, en ese orden. B actúa sobre los motores y el tope sigue el gatillo. Si el objetivo, el voltaje o la lectura del encoder son inválidos, el tope queda cerrado y se suspende la alimentación. Con lecturas válidas, el gatillo vuelve a habilitarla. `INTAKE_FORWARD_SIGN` y `TRANSFER_FORWARD_SIGN` definen los sentidos de avance. **STOP** detiene ambos motores. Intake y transfer usan `RUN_WITHOUT_ENCODER` y `BRAKE`.
+
+El tope usa `servo1`. Medir reposo y apertura con **Prueba de Servo** y configurar `TOPE_REST_POSITION` y `TOPE_ACTIVE_POSITION`. El TeleOp omite las órdenes al servo hasta que ambas posiciones sean válidas y distintas.
+
+El shooter está configurado para un REV HD Hex con encoder, 28 cuentas por vuelta de la rueda y transmisión 1:1. Configurar `shooterMotor` con el tipo y reducción correctos en el Robot Controller. El objetivo inicial de ambos TeleOp es `ShooterConfig.SHOOTER_TARGET_RPM` (2500 RPM). La estimación inicial de `kV` usa 4000 RPM a 12 V. El límite configurado de objetivo es 4650 RPM. La velocidad alcanzable debe medirse en el robot. La rueda sigue girando por inercia al cortar potencia (`FLOAT`).
+
+El tuner y los dos TeleOp comparten FF + PD con compensación por voltaje. El objetivo, la medición y el error se muestran en RPM de la rueda. El controlador convierte 2500 RPM a 1166.67 ticks/s y calcula `kS + kV × objetivo + P × error − D × aceleración medida filtrada` en voltios. Divide por el voltaje del Hub y limita la salida a `SHOOTER_MAX_POWER`.
+
+La torreta usa un motor HD Hex con encoder, transmisión aproximada 22.20:1 y límites provisionales de ±90°. Confirmar el centro físico con **Y** del mando 2 y alternar el seguimiento con su **bumper derecho**. El motor se configura con `BRAKE` desde el inicio de TeleOp, incluso si la odometría está deshabilitada. El control por Pinpoint requiere configurar y confirmar la geometría en `TORRETA_INVESTIGACION.md`.
 
 Los tres ejemplos de Pedro y `chasis_mecanum` están deshabilitados. Este último usaba inversión izquierda y otra implementación; no debe reactivarse sin reconciliarlo y probarlo. El paquete `pedroPathing`, dependencias y AutoTune permanecen; las herramientas de ajuste pueden mover el robot y requieren configuración y pruebas específicas. El TeleOp principal no crea ni actualiza un `Follower`.
+
+## Ajuste del shooter con Panels
+
+Importa una vez el [preset Shooter Tuning](panels/shooter-tuning.json). En el selector de presets de Panels, pulsa **Import**, pega el contenido completo del JSON en **JSON Preset** y pulsa **Create**. Panels agrega el preset a los existentes, lo selecciona y recuerda el diseño al volver a abrir la misma dirección en ese perfil del navegador.
+
+El preset coloca dos widgets **Graph** a la izquierda, **Configurables** arriba a la derecha y **Telemetry** debajo. En Configurables, busca `ShooterConfig`. Cuando empiece a llegar la telemetría, selecciona `Objetivo_RPM` y `Rueda_RPM` en la gráfica superior. En la inferior, selecciona `FF_V`, `P_V`, `D_V` y `Aplicados_V`. En la versión instalada de Panels, Graph conserva la selección de series mientras el widget está abierto. Vuelve a marcarlas después de recargar.
+
+En **TeleOp Rojo** y **TeleOp Azul**, aplica `ShooterConfig.SHOOTER_TARGET_RPM` desde **Configurables**. El shooter activo toma el nuevo objetivo en el siguiente ciclo y Panels lo muestra en `Objetivo_RPM`. `Rueda_RPM` muestra la velocidad medida. Se aceptan valores mayores que 0 y de hasta 4650 RPM. Si el valor es inválido mientras gira, se conserva el último objetivo válido.
+
+Para comprobar que el valor de Panels llega al TeleOp con el shooter apagado, revisa **Shooter configurado (RPM)** en la Driver Station desde **INIT**. Durante la ejecución, Panels muestra esa misma lectura en `Configurado_TeleOp_RPM` junto con `Objetivo_RPM`, que es lo que recibe el controlador.
+
+Selecciona **Shooter Tuning** en el grupo **Pruebas**, con la rueda despejada y sin pelotas. Selecciona `ShooterConfig.testMode` en **Configurables**. Si quieres el CSV, activa `recordTrace` antes de **START**. Después de **START**, con la rueda en reposo, pulsa y mantén **X** en el mando 1. Soltar **X** cancela el ensayo. **STOP** corta la potencia y cierra el CSV. La rueda puede seguir girando por inercia.
+
+| Modo | Qué medir | Cómo interpretar el resultado |
+| --- | --- | --- |
+| 0 — Encoder | Cambio de ticks, RPM con signo y voltaje de arranque. | Comprueba que los ticks aumentan y las RPM son positivas durante el giro hacia delante. Confirma físicamente las 28 cuentas por vuelta de rueda. |
+| 1 — FF | Cinco niveles hasta `maxTestVolts` (10 V de inicio), puntos estables y error RMS en V. | Anota las ganancias activas. Con un ajuste válido, suelta **X**, espera a que la rueda esté por debajo de 5 RPM en valor absoluto y pulsa **A**. `Estado` confirma la aplicación. Cambiar de modo o iniciar otro ensayo descarta la propuesta pendiente. |
+| 2 — Escalones | Tres objetivos al 80, 100 y 120 % de `testTargetRpm`, durante 4 s cada uno. Con 2500 RPM se prueban 2000, 2500 y 3000 RPM. | Registra primero una referencia con las ganancias actuales. Cambia una sola ganancia entre pasadas y conserva el objetivo central y la banda. Este modo usa el controlador de TeleOp. Su objetivo de prueba es independiente de `SHOOTER_TARGET_RPM`. |
+
+`kSVolts` está en V. `kVVoltsPerTickPerSecond` y `kPVoltsPerTickPerSecond` usan V/(tick/s), y `kDVoltsPerTickPerSecondSquared` usa V/(tick/s²). Los cambios en Panels y las sugerencias aplicadas con A se usan en ejecución. Copia los valores elegidos a `ShooterConfig.java` para incorporarlos al APK.
+
+Las señales `Min_intervalo_RPM` y `Max_intervalo_RPM` conservan los extremos medidos entre publicaciones. El intervalo solicitado es de 10 ms (hasta 100 Hz), sujeto a la duración del ciclo del OpMode.
+
+En **Ensayo**, `t90` mide los segundos hasta recorrer el 90 % del cambio desde la velocidad medida al inicio del escalón. De 2000 a 2500 RPM, el umbral es 2450 RPM. «Sin medir» indica que no había cambio inicial o que no se alcanzó el umbral. Compara también el error promedio de los últimos 0,5 s, el sobreimpulso, el tiempo de estabilización (banda inicial de ±3 % durante 250 ms) y los segundos a potencia máxima. El ensayo completo incluye el voltaje del Hub al inicio y al final. **Anterior comparable** conserva el último ensayo completo con el que se inició la comparación y se muestra si coincide el objetivo central y la banda. Si activaste el CSV, Panels muestra el nombre del archivo en la carpeta de datos del Robot Controller.
+
+En TeleOp, mantén el shooter activado con el bumper derecho después de soltar el gatillo. Usa el mismo objetivo y la misma banda en los tres ensayos. Espera a que la rueda alcance el objetivo antes de cada pulsación y comprueba en el robot que salió exactamente una pelota. `Solicitud_alimentacion` y `feed_request` registran la orden del piloto.
+
+Panels muestra los tres últimos ensayos numerados, incluso con el CSV desactivado. La caída (RPM) es la mayor diferencia de pico a valle durante la pulsación. La recuperación (s) va desde ese valle hasta la primera entrada en banda que se mantiene durante 0,25 s. La saturación (s) acumula el tiempo durante el que la potencia estuvo al máximo, desde la pulsación hasta que se suelta el gatillo y se confirma la recuperación. Si se suelta sin caída o empieza otro ensayo antes de recuperar, la medición termina ahí y la recuperación figura como «sin confirmar». Una lectura inválida o el apagado del shooter también cierran la medición.
+
+Para validar las tres filas, identifica cada pulsación en un CSV del robot y coteja `seconds`, `target_rpm`, `measured_rpm`, `valid` y `power`. Cada valor de potencia se aplica hasta la muestra siguiente. Compara también `hub_v` entre ensayos. Usa mediciones reales para decidir cualquier ajuste de ganancias. Las trazas simuladas solo verifican la aritmética.
+
+**Shooter Free Speed** sigue disponible en **Pruebas**. Usa potencia máxima en lazo abierto y calcula la velocidad con el cambio de ticks.
 
 ## Dependencias y compatibilidad
 
@@ -26,8 +89,8 @@ Los tres ejemplos de Pedro y `chasis_mecanum` están deshabilitados. Este últim
 | FTC SDK | 12.0.0 | Conservar: [versión oficial BIOBUZZ](https://github.com/FIRST-Tech-Challenge/FtcRobotController/releases/tag/v12.0). Mantener Driver Station compatible. |
 | SolversLib core, adaptador Pedro y módulo Photon | 0.3.6 | Conservar como conjunto del [quickstart oficial](https://github.com/FTC-23511/SolversLib-Quickstart/blob/master/TeamCode/build.gradle); la documentación de versiones consultada no permite afirmar que sea la última publicada. Photon es el módulo de SolversLib, no una dependencia independiente de PhotonFTC; no se activa explícitamente en TeleOp. |
 | Pedro revhub / AutoTune tuning | 3.0.2 / 1.0.3 | Actualizados juntos según el [quickstart oficial de Pedro](https://github.com/Pedro-Pathing/Quickstart/blob/master/build.dependencies.gradle). Compilan los ejemplos y herramientas; el ajuste y funcionamiento en hardware siguen sin probarse. |
-| FTC Dashboard | 0.6.0 | Actualizado desde 0.5.1 a la [versión estable publicada](https://github.com/acmerobotics/ftc-dashboard/releases/tag/v0.6.0); compilación y APK completados, integración en robot pendiente. |
-| Panels fullpanels | 1.0.12 | Conservada, como en el quickstart de SolversLib. No se pudo confirmar una versión estable posterior ni su compatibilidad en ejecución. |
+| FTC Dashboard | 0.5.1 | Versión declarada en el árbol de trabajo. El tuner usa Panels. |
+| Panels fullpanels | 1.0.12 | Versión declarada en el proyecto. El tuner usa Configurables, Telemetry y Graph. |
 | Gradle / AGP | 9.1.0 / 8.13.2 | Conservar la pareja de FTC SDK 12. Una migración de AGP/Gradle debe evaluarse junto con el SDK, no como actualización aislada. |
 | Java | fuente y destino 8; JDK de compilación 21 | El JDK que ejecuta Gradle es distinto del nivel de lenguaje. [AGP 8.13 requiere JDK 17](https://developer.android.com/build/releases/gradle-plugin); conservar Java 8 del SDK. El JDK 21 emite advertencias de obsolescencia para source/target 8. |
 
@@ -35,8 +98,10 @@ El árbol Gradle resuelve dependencias transitivas (incluida Kotlin); construir 
 
 ## Verificación física pendiente
 
-No se ha conectado ni movido el robot. Con supervisión, espacio despejado, ruedas levantadas, potencia al 25 % y STOP accesible: confirmar los cuatro nombres y posiciones, probar cada eje brevemente, comprobar avance, desplazamiento y giro, soltar sticks y pulsar STOP; verificar que las cuatro ruedas se detienen. Corregir cableado o configuración si el sentido no coincide antes de probar en el suelo. Con los mecanismos despejados y sin piezas, comprobar por separado el sentido físico de ambos motores y su parada al soltar A o B y al pulsar STOP. Antes de activar el shooter, confirmar modelo, encoder, sentido, RPM objetivo y ganancias FF/PD; probar sin proyectiles ni personas frente a la salida, con STOP accesible, y esperar a que la rueda se detenga. La torreta permanece desactivada hasta configurar y confirmar los parámetros de odometría y objetivos.
+Para verificar el chasis, levantar las ruedas, usar potencia limitada y mantener STOP accesible. Confirmar los cuatro nombres y posiciones, probar avance, desplazamiento y giro, y verificar que las cuatro ruedas se detienen al soltar los sticks y al pulsar STOP. Corregir cableado o configuración si el sentido no coincide antes de probar en el suelo.
+
+Con el mecanismo despejado, sin piezas y bajo supervisión, accionar `intakeMotor` y `transferMotor` por separado a baja potencia. Confirmar que cada nombre corresponde a su motor físico y corregir la configuración del Robot Controller si están cruzados. Confirmar el mismo sentido en recogida y alimentación y el sentido opuesto al sostener B. Medir las posiciones del tope antes de probar el gatillo y mantener despejada la salida hasta que el shooter deje de girar. Para comprobar el freno, confirmar el centro físico, despejar el recorrido de la torreta y pausar el apuntado fuera de 0°. La potencia debe bajar a cero sin que el motor ordene un regreso al centro.
 
 ## Compilación
 
-Con Android Studio/JDK compatible y SDK Android instalado: `gradlew.bat :TeamCode:compileDebugJavaWithJavac :TeamCode:testDebugUnitTest :TeamCode:assembleDebug`. La compilación Java valida código fuente; `assembleDebug` además genera el APK. `testDebugUnitTest` informó `NO-SOURCE`: no hay pruebas unitarias ejecutadas. Estas comprobaciones no sustituyen las pruebas físicas.
+Con un JDK compatible y el SDK Android instalado, ejecuta `gradlew.bat :TeamCode:compileDebugJavaWithJavac :TeamCode:testDebugUnitTest :TeamCode:assembleDebug`. Las pruebas unitarias de Shooter Tuning verifican las métricas de los escalones, el manejo de la propuesta de ganancias y la comparación de ensayos con entradas simuladas. `assembleDebug` genera el APK. La calibración y la respuesta de la rueda bajo carga se verifican en el robot.

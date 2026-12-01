@@ -1,37 +1,41 @@
 package org.firstinspires.ftc.teamcode.control;
 
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
+import org.firstinspires.ftc.teamcode.constants.ShooterConfig;
 
-/** FF + PD in RPM; derivative is taken on measurement to avoid setpoint kick. */
 public class ShooterVelocityController {
-  private boolean hasPreviousMeasurement;
-  private double previousRpm;
-  private double filteredAcceleration;
+  private double previous = Double.NaN;
+  private double acceleration;
+  public double feedforwardVolts, proportionalVolts, derivativeVolts;
 
-  public double calculate(double targetRpm, double measuredRpm, double dtSeconds) {
-    if (!Double.isFinite(targetRpm) || !Double.isFinite(measuredRpm) || targetRpm <= 0) {
+  public static double toRpm(double ticksPerSecond) {
+    return ticksPerSecond * 60 / RobotConstants.SHOOTER_TICKS_PER_REVOLUTION;
+  }
+
+  public static double toTicksPerSecond(double rpm) {
+    return rpm * RobotConstants.SHOOTER_TICKS_PER_REVOLUTION / 60;
+  }
+
+  public double calculateVolts(double target, double measured, double dt) {
+    if (target <= 0 || !Double.isFinite(target) || !Double.isFinite(measured)) {
       reset();
       return 0;
     }
-    if (hasPreviousMeasurement && Double.isFinite(dtSeconds)
-        && dtSeconds > 0 && dtSeconds <= 0.25) {
-      double acceleration = (measuredRpm - previousRpm) / dtSeconds;
-      double alpha = dtSeconds / (RobotConstants.SHOOTER_DERIVATIVE_FILTER_SECONDS + dtSeconds);
-      filteredAcceleration += alpha * (acceleration - filteredAcceleration);
+    if (Double.isFinite(previous) && dt > 0 && dt <= 0.25) {
+      double alpha = dt / (RobotConstants.SHOOTER_DERIVATIVE_FILTER_SECONDS + dt);
+      acceleration += alpha * ((measured - previous) / dt - acceleration);
     } else {
-      filteredAcceleration = 0;
+      acceleration = 0;
     }
-    previousRpm = measuredRpm;
-    hasPreviousMeasurement = true;
-    double power = RobotConstants.SHOOTER_KF * targetRpm
-        + RobotConstants.SHOOTER_KP * (targetRpm - measuredRpm)
-        - RobotConstants.SHOOTER_KD * filteredAcceleration;
-    return Math.max(0, Math.min(RobotConstants.SHOOTER_MAX_POWER, power));
+    previous = measured;
+    feedforwardVolts = ShooterConfig.kSVolts + ShooterConfig.kVVoltsPerTickPerSecond * target;
+    proportionalVolts = ShooterConfig.kPVoltsPerTickPerSecond * (target - measured);
+    derivativeVolts = -ShooterConfig.kDVoltsPerTickPerSecondSquared * acceleration;
+    return feedforwardVolts + proportionalVolts + derivativeVolts;
   }
 
   public void reset() {
-    hasPreviousMeasurement = false;
-    previousRpm = 0;
-    filteredAcceleration = 0;
+    previous = Double.NaN;
+    acceleration = feedforwardVolts = proportionalVolts = derivativeVolts = 0;
   }
 }
