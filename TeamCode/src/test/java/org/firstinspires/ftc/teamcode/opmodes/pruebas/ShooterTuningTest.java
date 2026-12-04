@@ -17,6 +17,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.MockedConstruction;
 
 public class ShooterTuningTest {
+  private static final double CHARACTERIZATION_TICKS_PER_SECOND_PER_VOLT = 100;
   private final double originalS = ShooterConfig.kSVolts;
   private final double originalV = ShooterConfig.kVVoltsPerTickPerSecond;
   private final int originalMode = ShooterConfig.testMode;
@@ -61,14 +62,14 @@ public class ShooterTuningTest {
     ShooterConfig.testMode = 1;
     loop(0, true, false);
     when(shooter.getEncoderPosition()).thenReturn(1, 2);
-    when(shooter.getVelocityRpm()).thenReturn(30.0);
+    when(shooter.getVelocityTicksPerSecond()).thenReturn(14.0);
     when(shooter.appliedVolts()).thenReturn(0.2);
     loop(0.25, true, false);
     loop(0.5, true, false);
     for (int level = 1; level <= 5; level++) {
       double volts = 0.2 + (ShooterConfig.maxTestVolts - 0.2) * level / 5;
       when(shooter.appliedVolts()).thenReturn(volts);
-      when(shooter.getVelocityRpm()).thenReturn((volts - 0.1) * 200);
+      when(shooter.getVelocityTicksPerSecond()).thenReturn((volts - 0.1) * CHARACTERIZATION_TICKS_PER_SECOND_PER_VOLT);
       loop(level, true, false);
       loop(level + 0.5, true, false);
     }
@@ -77,7 +78,7 @@ public class ShooterTuningTest {
 
   @Test public void discardsProposalWhenSwitchingModesEvenIfAIsPressed() {
     finishCharacterization();
-    when(shooter.getVelocityRpm()).thenReturn(0.0);
+    when(shooter.getVelocityTicksPerSecond()).thenReturn(0.0);
     ShooterConfig.testMode = 2;
     loop(6, false, true);
     ShooterConfig.testMode = 1;
@@ -91,10 +92,10 @@ public class ShooterTuningTest {
     finishCharacterization();
     loop(6, true, true);
     loop(7, false, false);
-    when(shooter.getVelocityRpm()).thenReturn(5.0);
+    when(shooter.getVelocityTicksPerSecond()).thenReturn(7.0 / 3);
     loop(8, false, true);
     assertEquals(originalV, ShooterConfig.kVVoltsPerTickPerSecond, 0);
-    when(shooter.getVelocityRpm()).thenReturn(0.0);
+    when(shooter.getVelocityTicksPerSecond()).thenReturn(0.0);
     when(shooter.validReading()).thenReturn(false);
     loop(9, false, false);
     loop(10, false, true);
@@ -102,7 +103,7 @@ public class ShooterTuningTest {
     when(shooter.validReading()).thenReturn(true);
     loop(11, false, false);
     loop(12, false, true);
-    assertEquals(60.0 / (200 * 28), ShooterConfig.kVVoltsPerTickPerSecond, 1e-9);
+    assertEquals(1.0 / CHARACTERIZATION_TICKS_PER_SECOND_PER_VOLT, ShooterConfig.kVVoltsPerTickPerSecond, 1e-9);
     verify(panel).addData("Estado", "kS y kV aplicados");
     ShooterConfig.kVVoltsPerTickPerSecond = originalV;
     loop(13, false, false);
@@ -112,7 +113,7 @@ public class ShooterTuningTest {
 
   @Test public void restartingCharacterizationDiscardsItsOlderResult() {
     finishCharacterization();
-    when(shooter.getVelocityRpm()).thenReturn(0.0);
+    when(shooter.getVelocityTicksPerSecond()).thenReturn(0.0);
     loop(6, false, false);
     loop(7, true, false);
     loop(8, false, false);

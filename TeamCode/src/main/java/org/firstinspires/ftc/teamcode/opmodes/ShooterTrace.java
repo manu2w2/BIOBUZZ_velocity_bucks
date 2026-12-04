@@ -20,7 +20,8 @@ public final class ShooterTrace {
     String fileName = "shooter-" + System.currentTimeMillis() + ".csv";
     try {
       writer = new BufferedWriter(new FileWriter(new File(directory, fileName)), 65536);
-      writer.write("seconds,target_rpm,measured_rpm,hub_v,ff_v,p_v,d_v,applied_v,power,valid,feed_request\n");
+      writer.write("seconds,target_ticks_per_second,measured_ticks_per_second,hub_v,ff_v,p_v,d_v,"
+          + "applied_v,power,valid,feed_request\n");
       status = fileName;
     } catch (IOException | SecurityException unavailable) {
       stop();
@@ -32,7 +33,8 @@ public final class ShooterTrace {
     if (writer == null) return;
     ShooterVelocityController control = shooter.controller();
     try {
-      writer.write((now - start) + "," + shooter.getTargetRpm() + "," + shooter.getVelocityRpm()
+      writer.write((now - start) + "," + shooter.getTargetTicksPerSecond()
+          + "," + shooter.getVelocityTicksPerSecond()
           + "," + shooter.batteryVolts() + "," + control.feedforwardVolts + ","
           + control.proportionalVolts + "," + control.derivativeVolts + "," + shooter.appliedVolts()
           + "," + shooter.getOutputPower() + "," + shooter.validReading() + "," + feedRequested + "\n");

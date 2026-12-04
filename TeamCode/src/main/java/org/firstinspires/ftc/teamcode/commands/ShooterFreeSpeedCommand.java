@@ -3,7 +3,6 @@ package org.firstinspires.ftc.teamcode.commands;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.seattlesolvers.solverslib.command.CommandBase;
 import java.util.function.BooleanSupplier;
-import org.firstinspires.ftc.teamcode.control.ShooterVelocityController;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 
 public class ShooterFreeSpeedCommand extends CommandBase {
@@ -17,7 +16,7 @@ public class ShooterFreeSpeedCommand extends CommandBase {
   private boolean running;
   private double sampleStartSeconds;
   private int sampleStartTicks;
-  private double freeSpeedRpm = Double.NaN;
+  private double freeSpeedTicksPerSecond = Double.NaN;
   private String status = "Mantén X para iniciar";
 
   public ShooterFreeSpeedCommand(ShooterSubsystem shooter, BooleanSupplier testButton) {
@@ -36,7 +35,7 @@ public class ShooterFreeSpeedCommand extends CommandBase {
   public void execute() {
     boolean pressed = testButton.getAsBoolean();
     if (pressed && !wasPressed) {
-      freeSpeedRpm = Double.NaN;
+      freeSpeedTicksPerSecond = Double.NaN;
       sampleStartSeconds = -1;
       shooter.runAtMaxPowerForTest();
       timer.reset();
@@ -61,7 +60,7 @@ public class ShooterFreeSpeedCommand extends CommandBase {
         if (ticks == 0) {
           stopTest("El encoder no registró movimiento");
         } else {
-          freeSpeedRpm = ShooterVelocityController.toRpm(Math.abs((double) ticks) / seconds);
+          freeSpeedTicksPerSecond = Math.abs((double) ticks) / seconds;
           stopTest("Medición completa");
         }
       }
@@ -79,8 +78,8 @@ public class ShooterFreeSpeedCommand extends CommandBase {
     stopTest("Prueba detenida");
   }
 
-  public double getFreeSpeedRpm() {
-    return freeSpeedRpm;
+  public double getFreeSpeedTicksPerSecond() {
+    return freeSpeedTicksPerSecond;
   }
 
   public String getStatus() {

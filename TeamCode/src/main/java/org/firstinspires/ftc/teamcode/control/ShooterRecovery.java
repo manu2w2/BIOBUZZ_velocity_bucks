@@ -22,7 +22,7 @@ public final class ShooterRecovery {
   private double dipTime;
   private double withinSince = Double.NaN;
 
-  public void sample(double now, boolean request, double rpm, double target, double band,
+  public void sample(double now, boolean request, double velocity, double target, double band,
       boolean saturated) {
     // The power recorded at the previous sample was applied until this sample.
     if (observing && previousSaturated) {
@@ -35,7 +35,7 @@ public final class ShooterRecovery {
       previousSummaries[1] = previousSummaries[0];
       previousSummaries[0] = summary(0);
       shotNumber++;
-      before = minimum = peak = rpm;
+      before = minimum = peak = velocity;
       drop = 0;
       saturatedSeconds = 0;
       recovery = withinSince = Double.NaN;
@@ -49,7 +49,7 @@ public final class ShooterRecovery {
       observing = false;
       return;
     }
-    if (!Double.isFinite(rpm) || target <= 0) {
+    if (!Double.isFinite(velocity) || target <= 0) {
       if (request) drop = recovery = Double.NaN;
       saturatedSeconds = Double.NaN;
       observing = false;
@@ -57,17 +57,17 @@ public final class ShooterRecovery {
     }
     reachedLimit |= saturated;
     if (request) {
-      minimum = Math.min(minimum, rpm);
-      peak = Math.max(peak, rpm);
-      if (peak - rpm > drop) {
-        drop = peak - rpm;
+      minimum = Math.min(minimum, velocity);
+      peak = Math.max(peak, velocity);
+      if (peak - velocity > drop) {
+        drop = peak - velocity;
         dipTime = now;
         recovery = withinSince = Double.NaN;
       }
     }
     if (drop <= 0 || Double.isFinite(recovery)) return;
     double tolerance = target * (band > 0 && band < 100 ? band : 3) / 100;
-    if (Math.abs(rpm - target) > tolerance) {
+    if (Math.abs(velocity - target) > tolerance) {
       withinSince = Double.NaN;
       return;
     }
@@ -83,7 +83,7 @@ public final class ShooterRecovery {
     if (age > 0) return previousSummaries[age - 1];
     if (shotNumber == 0) return null;
     if (currentSummary == null) {
-      currentSummary = "#" + shotNumber + " | " + measurement(drop, "%.0f RPM")
+      currentSummary = "#" + shotNumber + " | " + measurement(drop, "%.1f ticks/s")
           + " | " + measurement(recovery, "%.3f s") + " | " + measurement(saturatedSeconds, "%.3f s");
     }
     return currentSummary;

@@ -14,8 +14,8 @@ public final class ShooterConfig {
   public static volatile double kPVoltsPerTickPerSecond = 0.03;
   public static volatile double kDVoltsPerTickPerSecondSquared = 0.005;
   public static volatile double maxTestVolts = 10;
-  public static volatile double testTargetRpm = 2500;
-  public static volatile double SHOOTER_TARGET_RPM = 2500;
+  public static volatile double testTargetTicksPerSecond = 1166.6666666666667;
+  public static volatile double SHOOTER_TARGET_TICKS_PER_SECOND = 1166.6666666666667;
   public static volatile double settlingBandPercent = 3;
   // 0 = encoder, 1 = characterization, 2 = three closed-loop steps.
   public static volatile int testMode = 0;

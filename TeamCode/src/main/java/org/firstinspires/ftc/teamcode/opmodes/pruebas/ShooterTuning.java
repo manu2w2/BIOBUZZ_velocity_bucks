@@ -15,6 +15,8 @@ import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 
 @TeleOp(name = "Shooter Tuning", group = "Pruebas")
 public class ShooterTuning extends OpMode {
+  private static final double REST_SPEED_TICKS_PER_SECOND = 7.0 / 3;
+  private static final double STEADY_SPEED_CHANGE_TICKS_PER_SECOND = 14.0 / 3;
   private ShooterSubsystem shooter;
   private final ShooterPanels panels = new ShooterPanels();
   private final ShooterTrace trace = new ShooterTrace();
@@ -23,7 +25,7 @@ public class ShooterTuning extends OpMode {
   private ShooterStepMetrics step;
   private boolean previousX, previousA, running;
   private int mode, index, startTicks, encoderDelta;
-  private double center, band, stepStart, lastRpm, lastD;
+  private double center, band, stepStart, lastVelocity, lastD;
   private int crossings, noisyD;
   private double previousError;
   private String status = "Selecciona testMode en Panels y mantén X";
@@ -34,7 +36,7 @@ public class ShooterTuning extends OpMode {
 
   @Override public void init() {
     shooter = new ShooterSubsystem(hardwareMap);
-    telemetry.addLine("Sin pelotas. Panels: 0 encoder, 1 medir kS/kV, 2 probar RPM.");
+    telemetry.addLine("Sin pelotas. Panels: 0 encoder, 1 medir kS/kV, 2 probar velocidad.");
     telemetry.update();
   }
 
@@ -62,7 +64,8 @@ public class ShooterTuning extends OpMode {
     if (!running) {
       shooter.testVolts(0);
       if (a && !previousA && !x && selectedMode == 1 && fitPending
-          && shooter.validReading() && Math.abs(shooter.getVelocityRpm()) < 5) {
+          && shooter.validReading()
+          && Math.abs(shooter.getVelocityTicksPerSecond()) < REST_SPEED_TICKS_PER_SECOND) {
         ShooterConfig.kSVolts = fit.kS;
         ShooterConfig.kVVoltsPerTickPerSecond = fit.kV;
         fitPending = false;
@@ -86,7 +89,7 @@ public class ShooterTuning extends OpMode {
       panel.addData("Activas", gainLabel());
       if (fit != null) {
         panel.addData("Arranque V", fit.breakaway);
-        panel.addData("Puntos RPM/V", fit.points());
+        panel.addData("Puntos velocidad/voltaje", fit.points());
         panel.addData("kS sugerido V", fit.kS);
         panel.addData("kV sugerido V/(tick/s)", fit.kV);
         panel.addData("Error RMS V", fit.rmse);
@@ -97,7 +100,9 @@ public class ShooterTuning extends OpMode {
       if (!trace.status().isEmpty()) panel.addData("CSV", trace.status());
       panel.update();
       telemetry.addData("Estado", status);
-      telemetry.addData("RPM", shooter.getVelocityRpm());
+      double velocity = shooter.getVelocityTicksPerSecond();
+      telemetry.addData("Velocidad (ticks/s)", "%.1f", velocity);
+      telemetry.addData("Velocidad estimada (RPM)", "%.0f", ShooterPanels.estimateRpm(velocity));
       telemetry.update();
     }
   }
@@ -106,14 +111,15 @@ public class ShooterTuning extends OpMode {
     mode = selectedMode;
     fitPending = false;
     fit = null;
-    center = ShooterConfig.testTargetRpm;
+    center = ShooterConfig.testTargetTicksPerSecond;
     band = ShooterConfig.settlingBandPercent;
     double limit = Math.min(ShooterConfig.maxTestVolts, shooter.batteryVolts());
-    if (!shooter.validReading() || Math.abs(shooter.getVelocityRpm()) >= 5) {
+    if (!shooter.validReading()
+        || Math.abs(shooter.getVelocityTicksPerSecond()) >= REST_SPEED_TICKS_PER_SECOND) {
       status = "Espera reposo y comprueba encoder/voltaje";
       return;
     }
-    boolean validSteps = center > 0 && center * 1.2 <= RobotConstants.SHOOTER_FREE_SPEED_RPM
+    boolean validSteps = center > 0 && center * 1.2 <= RobotConstants.SHOOTER_FREE_SPEED_TICKS_PER_SECOND
         && band > 0 && band < 100;
     if (mode < 0 || mode > 2 || (mode == 2 ? !validSteps : !(limit >= 0.2))) {
       status = "Revisar modo, limite, objetivo o banda";
@@ -155,7 +161,7 @@ public class ShooterTuning extends OpMode {
     try {
       int ticks = shooter.getEncoderPosition();
       encoderDelta = ticks - startTicks;
-      fit.sample(now, shooter.getVelocityRpm(), ticks, shooter.appliedVolts());
+      fit.sample(now, shooter.getVelocityTicksPerSecond(), ticks, shooter.appliedVolts());
     } catch (RuntimeException unavailable) {
       finish("Encoder invalido");
       return;
@@ -168,12 +174,12 @@ public class ShooterTuning extends OpMode {
   }
 
   private void startStep(double now) {
-    double rpm = center * (0.8 + index * 0.2);
-    lastRpm = shooter.getVelocityRpm();
-    step = new ShooterStepMetrics(now, rpm, band, lastRpm, atPowerLimit());
+    double velocity = center * (0.8 + index * 0.2);
+    lastVelocity = shooter.getVelocityTicksPerSecond();
+    step = new ShooterStepMetrics(now, velocity, band, lastVelocity, atPowerLimit());
     stepStart = now;
-    shooter.setTargetRpm(rpm);
-    previousError = rpm - lastRpm;
+    shooter.setTargetTicksPerSecond(velocity);
+    previousError = velocity - lastVelocity;
     lastD = 0;
     crossings = noisyD = 0;
     status = "Escalon " + (index + 1) + "/3";
@@ -190,16 +196,17 @@ public class ShooterTuning extends OpMode {
       finish(shooter.fault());
       return;
     }
-    double rpm = shooter.getVelocityRpm(), error = step.target - rpm;
+    double velocity = shooter.getVelocityTicksPerSecond(), error = step.target - velocity;
     double d = shooter.controller().derivativeVolts;
     if (Math.abs(error) > step.target * band / 100) {
       if (error * previousError < 0) crossings++;
       previousError = error;
     }
-    if (Math.abs(rpm - lastRpm) < 10 && Math.abs(d - lastD) > 0.15) noisyD++;
+    if (Math.abs(velocity - lastVelocity) < STEADY_SPEED_CHANGE_TICKS_PER_SECOND
+        && Math.abs(d - lastD) > 0.15) noisyD++;
     lastD = d;
-    lastRpm = rpm;
-    step.sample(now, rpm, atPowerLimit());
+    lastVelocity = velocity;
+    step.sample(now, velocity, atPowerLimit());
     if (now - stepStart < 4) return;
     errors[index] = step.error();
     String hint = "";
@@ -216,7 +223,7 @@ public class ShooterTuning extends OpMode {
       return;
     }
     if (runP == 0 && runD == 0) {
-      if (Math.abs(errors[2] - errors[0]) > 0.03 * center) advice = "Error cambia con RPM: revisar pendiente kV";
+      if (Math.abs(errors[2] - errors[0]) > 0.03 * center) advice = "Error cambia con la velocidad: revisar pendiente kV";
       else if (Math.abs(errors[1]) > 0.03 * center) advice = "Desfase similar: revisar kS y puntos bajos";
     }
     summary += String.format(Locale.ROOT, " | Hub final %.2f V", shooter.batteryVolts());

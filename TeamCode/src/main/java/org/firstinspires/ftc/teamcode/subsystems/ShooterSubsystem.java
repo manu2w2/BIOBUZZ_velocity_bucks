@@ -17,8 +17,7 @@ public class ShooterSubsystem extends SubsystemBase {
   private double batteryVolts, ticksPerSecond;
   private boolean valid;
   private String fault = "";
-  private double targetRpm;
-  private double measuredRpm;
+  private double targetTicksPerSecond;
   private double outputPower;
   private long lastUpdateNanos;
 
@@ -33,15 +32,16 @@ public class ShooterSubsystem extends SubsystemBase {
     motor.setRunMode(Motor.RunMode.RawPower);
   }
 
-  public void setTargetRpm(double rpm) {
-    if (!Double.isFinite(rpm) || rpm < 0 || rpm > RobotConstants.SHOOTER_FREE_SPEED_RPM) {
-      throw new IllegalArgumentException("Invalid shooter target RPM");
+  public void setTargetTicksPerSecond(double ticksPerSecond) {
+    if (!Double.isFinite(ticksPerSecond) || ticksPerSecond < 0
+        || ticksPerSecond > RobotConstants.SHOOTER_FREE_SPEED_TICKS_PER_SECOND) {
+      throw new IllegalArgumentException("Invalid shooter target (ticks/s)");
     }
-    if (rpm == 0) {
+    if (ticksPerSecond == 0) {
       stop();
       return;
     }
-    targetRpm = rpm;
+    targetTicksPerSecond = ticksPerSecond;
     controller.reset();
     lastUpdateNanos = 0;
   }
@@ -52,12 +52,11 @@ public class ShooterSubsystem extends SubsystemBase {
       disableOutput();
       return;
     }
-    if (targetRpm <= 0) return;
+    if (targetTicksPerSecond <= 0) return;
     long now = System.nanoTime();
     double dt = (now - lastUpdateNanos) * 1e-9;
     lastUpdateNanos = now;
-    applyVolts(controller.calculateVolts(ShooterVelocityController.toTicksPerSecond(targetRpm),
-        ticksPerSecond, dt));
+    applyVolts(controller.calculateVolts(targetTicksPerSecond, ticksPerSecond, dt));
   }
 
   private boolean sample() {
@@ -75,9 +74,8 @@ public class ShooterSubsystem extends SubsystemBase {
     } catch (RuntimeException unavailable) {
       batteryVolts = Double.NaN;
     }
-    measuredRpm = ShooterVelocityController.toRpm(ticksPerSecond);
-    valid = Double.isFinite(batteryVolts) && Double.isFinite(measuredRpm);
-    fault = !Double.isFinite(measuredRpm) ? "Encoder invalido"
+    valid = Double.isFinite(batteryVolts) && Double.isFinite(ticksPerSecond);
+    fault = !Double.isFinite(ticksPerSecond) ? "Encoder invalido"
         : !Double.isFinite(batteryVolts) ? "Voltaje del Hub invalido" : "";
     return valid;
   }
@@ -101,7 +99,7 @@ public class ShooterSubsystem extends SubsystemBase {
   }
 
   public void testVolts(double volts) {
-    targetRpm = 0;
+    targetTicksPerSecond = 0;
     if (sample()) applyVolts(volts);
     else disableOutput();
   }
@@ -111,7 +109,7 @@ public class ShooterSubsystem extends SubsystemBase {
   }
 
   public void applyTestVolts(double volts) {
-    if (valid && targetRpm == 0) applyVolts(volts);
+    if (valid && targetTicksPerSecond == 0) applyVolts(volts);
   }
 
   public double appliedVolts() {
@@ -124,14 +122,14 @@ public class ShooterSubsystem extends SubsystemBase {
   public ShooterVelocityController controller() { return controller; }
 
   public boolean isActive() {
-    return targetRpm > 0;
+    return targetTicksPerSecond > 0;
   }
 
-  public double getTargetRpm() {
-    return targetRpm;
+  public double getTargetTicksPerSecond() {
+    return targetTicksPerSecond;
   }
-  public double getVelocityRpm() {
-    return measuredRpm;
+  public double getVelocityTicksPerSecond() {
+    return ticksPerSecond;
   }
   public double getOutputPower() {
     return outputPower;
@@ -142,7 +140,7 @@ public class ShooterSubsystem extends SubsystemBase {
       stop();
       return;
     }
-    targetRpm = 0;
+    targetTicksPerSecond = 0;
     outputPower = RobotConstants.SHOOTER_MAX_POWER;
     motor.set(outputPower);
   }
@@ -162,7 +160,7 @@ public class ShooterSubsystem extends SubsystemBase {
   }
 
   public void stop() {
-    targetRpm = 0;
+    targetTicksPerSecond = 0;
     outputPower = 0;
     lastUpdateNanos = 0;
     controller.reset();

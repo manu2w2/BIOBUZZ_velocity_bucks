@@ -36,10 +36,10 @@ public class ShooterCommand extends CommandBase {
     }
     toggleWasPressed = pressed;
     if (manualEnabled || fireRequested.getAsBoolean()) {
-      double rpm = ShooterConfig.SHOOTER_TARGET_RPM;
-      if (rpm != shooter.getTargetRpm() && Double.isFinite(rpm)
-          && rpm > 0 && rpm <= RobotConstants.SHOOTER_FREE_SPEED_RPM) {
-        shooter.setTargetRpm(rpm);
+      double velocity = ShooterConfig.SHOOTER_TARGET_TICKS_PER_SECOND;
+      if (velocity != shooter.getTargetTicksPerSecond() && Double.isFinite(velocity)
+          && velocity > 0 && velocity <= RobotConstants.SHOOTER_FREE_SPEED_TICKS_PER_SECOND) {
+        shooter.setTargetTicksPerSecond(velocity);
       }
       if (isActive()) shooter.update();
     } else if (isActive()) {

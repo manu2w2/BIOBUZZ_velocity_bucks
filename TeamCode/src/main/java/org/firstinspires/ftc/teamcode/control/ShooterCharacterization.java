@@ -4,11 +4,12 @@ import java.util.Locale;
 
 /** Samples describe the voltage applied during the preceding loop. */
 public final class ShooterCharacterization {
+  private static final double SPEED_TOLERANCE_TICKS_PER_SECOND = 35.0 / 3;
   private final double ceiling;
   private final boolean encoderOnly;
   private final double[] speed = new double[5], volts = new double[5];
   private int level, count, movingWindows, lastTicks;
-  private double levelStart, windowStart, rpmSum, voltSum;
+  private double levelStart, windowStart, velocitySum, voltSum;
   private int samples;
   private double previousMean = Double.NaN;
   public double requested = 0.2, breakaway = Double.NaN;
@@ -23,15 +24,15 @@ public final class ShooterCharacterization {
     lastTicks = ticks;
   }
 
-  public void sample(double now, double rpm, int ticks, double applied) {
+  public void sample(double now, double velocity, int ticks, double applied) {
     if (done) return;
-    if (rpm < -25 || ticks - lastTicks < -2) {
+    if (velocity < -SPEED_TOLERANCE_TICKS_PER_SECOND || ticks - lastTicks < -2) {
       finish("Encoder invertido: revisar signo");
       return;
     }
     if (Double.isNaN(breakaway)) {
       if (now - windowStart < 0.25) return;
-      movingWindows = ticks - lastTicks > 0 && rpm > 0 ? movingWindows + 1 : 0;
+      movingWindows = ticks - lastTicks > 0 && velocity > 0 ? movingWindows + 1 : 0;
       lastTicks = ticks;
       windowStart = now;
       if (movingWindows >= 2) {
@@ -48,15 +49,14 @@ public final class ShooterCharacterization {
       nextLevel(now);
       return;
     }
-    rpmSum += rpm;
+    velocitySum += velocity;
     voltSum += applied;
     samples++;
     if (now - windowStart < 0.5) return;
-    double mean = rpmSum / samples;
-    if (mean > 0 && Math.abs(mean - previousMean) <= Math.max(25, 0.02 * mean)) {
-      double v = ShooterVelocityController.toTicksPerSecond(mean);
-      if (count == 0 || v > speed[count - 1] + 1) {
-        speed[count] = v;
+    double mean = velocitySum / samples;
+    if (mean > 0 && Math.abs(mean - previousMean) <= Math.max(SPEED_TOLERANCE_TICKS_PER_SECOND, 0.02 * mean)) {
+      if (count == 0 || mean > speed[count - 1] + 1) {
+        speed[count] = mean;
         volts[count++] = voltSum / samples;
       }
       nextLevel(now);
@@ -68,7 +68,7 @@ public final class ShooterCharacterization {
 
   private void clearWindow(double now) {
     windowStart = now;
-    rpmSum = voltSum = 0;
+    velocitySum = voltSum = 0;
     samples = 0;
   }
 
@@ -110,8 +110,8 @@ public final class ShooterCharacterization {
 
   public String points() {
     StringBuilder result = new StringBuilder();
-    for (int i = 0; i < count; i++) result.append(String.format(Locale.ROOT, "%.0f RPM/%.2f V  ",
-        ShooterVelocityController.toRpm(speed[i]), volts[i]));
+    for (int i = 0; i < count; i++) result.append(String.format(Locale.ROOT, "%.1f ticks/s / %.2f V  ",
+        speed[i], volts[i]));
     return result.toString();
   }
 

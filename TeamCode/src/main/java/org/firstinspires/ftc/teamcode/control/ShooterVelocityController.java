@@ -8,14 +8,6 @@ public class ShooterVelocityController {
   private double acceleration;
   public double feedforwardVolts, proportionalVolts, derivativeVolts;
 
-  public static double toRpm(double ticksPerSecond) {
-    return ticksPerSecond * 60 / RobotConstants.SHOOTER_TICKS_PER_REVOLUTION;
-  }
-
-  public static double toTicksPerSecond(double rpm) {
-    return rpm * RobotConstants.SHOOTER_TICKS_PER_REVOLUTION / 60;
-  }
-
   public double calculateVolts(double target, double measured, double dt) {
     if (target <= 0 || !Double.isFinite(target) || !Double.isFinite(measured)) {
       reset();

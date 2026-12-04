@@ -31,7 +31,7 @@ public class RobotConstants {
   public static final String SHOOTER_MOTOR = "shooterMotor";
   // REV HD Hex bare motor encoder; wheel transmission is 1:1.
   public static final double SHOOTER_TICKS_PER_REVOLUTION = 28.0;
-  public static final double SHOOTER_FREE_SPEED_RPM = 4650;
+  public static final double SHOOTER_FREE_SPEED_TICKS_PER_SECOND = 2170;
   public static final double SHOOTER_DERIVATIVE_FILTER_SECONDS = 0.10;
   public static final double SHOOTER_MAX_POWER = 1.0;
   public static final double SHOOTER_REVERSE_POWER = 0.5;

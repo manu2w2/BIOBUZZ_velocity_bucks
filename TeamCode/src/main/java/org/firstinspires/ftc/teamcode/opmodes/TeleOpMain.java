@@ -98,7 +98,7 @@ public abstract class TeleOpMain extends CommandOpMode {
   private void showInitializationStatus() {
     telemetry.addData("Torreta", turretStatus);
     telemetry.addData("Tope", topeSubsystem.getStatus());
-    telemetry.addData("Shooter configurado (RPM)", ShooterConfig.SHOOTER_TARGET_RPM);
+    telemetry.addData("Shooter configurado (ticks/s)", ShooterConfig.SHOOTER_TARGET_TICKS_PER_SECOND);
     telemetry.update();
   }
 
@@ -138,17 +138,18 @@ public abstract class TeleOpMain extends CommandOpMode {
     double now = System.nanoTime() * 1e-9;
     boolean request = controls.fireRequested();
     shooterTrace.sample(now, shooterSubsystem, request);
-    double rpm = shooterSubsystem.validReading() ? shooterSubsystem.getVelocityRpm() : Double.NaN;
-    shot.sample(now, request, rpm, shooterSubsystem.getTargetRpm(),
+    double velocity = shooterSubsystem.validReading()
+        ? shooterSubsystem.getVelocityTicksPerSecond() : Double.NaN;
+    shot.sample(now, request, velocity, shooterSubsystem.getTargetTicksPerSecond(),
         ShooterConfig.settlingBandPercent,
         shooterSubsystem.getOutputPower() >= RobotConstants.SHOOTER_MAX_POWER);
     TelemetryManager panel = shooterPanels.begin(now, shooterSubsystem);
     if (panel == null) return;
-    panel.addData("Configurado_TeleOp_RPM", ShooterConfig.SHOOTER_TARGET_RPM);
+    panel.addData("Configurado_TeleOp_ticks_s", ShooterConfig.SHOOTER_TARGET_TICKS_PER_SECOND);
     panel.addData("Solicitud_alimentacion", request ? 1 : 0);
-    panel.addData("RPM_previas", shot.before);
-    panel.addData("RPM_minimas", shot.minimum);
-    panel.addData("Caida_RPM", shot.drop);
+    panel.addData("Velocidad_previa_ticks_s", shot.before);
+    panel.addData("Velocidad_minima_ticks_s", shot.minimum);
+    panel.addData("Caida_ticks_s", shot.drop);
     panel.addData("Recuperacion_s", shot.recovery);
     panel.addData("Limite durante intervalo", shot.reachedLimit);
     for (int age = SHOT_ROWS.length - 1; age >= 0; age--) {
@@ -171,9 +172,11 @@ public abstract class TeleOpMain extends CommandOpMode {
           turretSubsystem.getCurrentDegrees(), turretSubsystem.getTargetDegrees());
       telemetry.addData("Torreta potencia", turretSubsystem.getOutput());
     }
-    telemetry.addData("Shooter configurado (RPM)", ShooterConfig.SHOOTER_TARGET_RPM);
-    telemetry.addData("Shooter objetivo (RPM)", shooterSubsystem.getTargetRpm());
-    telemetry.addData("Shooter velocidad (RPM)", shooterSubsystem.getVelocityRpm());
+    telemetry.addData("Shooter configurado (ticks/s)", ShooterConfig.SHOOTER_TARGET_TICKS_PER_SECOND);
+    telemetry.addData("Shooter objetivo (ticks/s)", shooterSubsystem.getTargetTicksPerSecond());
+    double velocity = shooterSubsystem.getVelocityTicksPerSecond();
+    telemetry.addData("Shooter velocidad (ticks/s)", "%.1f", velocity);
+    telemetry.addData("Shooter velocidad estimada (RPM)", "%.0f", ShooterPanels.estimateRpm(velocity));
     if (!shooterSubsystem.fault().isEmpty()) telemetry.addData("Shooter sensor", shooterSubsystem.fault());
     telemetry.addData("Shooter potencia", shooterSubsystem.getOutputPower());
     telemetry.addData("Intake / Transfer", intakeCommand.getStatus());

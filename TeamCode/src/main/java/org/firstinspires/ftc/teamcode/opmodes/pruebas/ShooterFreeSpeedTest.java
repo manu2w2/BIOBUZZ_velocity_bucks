@@ -6,6 +6,7 @@ import com.seattlesolvers.solverslib.command.CommandScheduler;
 import com.seattlesolvers.solverslib.gamepad.GamepadEx;
 import com.seattlesolvers.solverslib.gamepad.GamepadKeys;
 import org.firstinspires.ftc.teamcode.commands.ShooterFreeSpeedCommand;
+import org.firstinspires.ftc.teamcode.opmodes.ShooterPanels;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 
 @TeleOp(name = "Shooter Free Speed", group = "Pruebas")
@@ -34,10 +35,14 @@ public class ShooterFreeSpeedTest extends CommandOpMode {
     super.run();
     telemetry.addData("Estado", testCommand.getStatus());
     telemetry.addData("Potencia", "%.0f %%", shooter.getOutputPower() * 100);
-    telemetry.addData("Velocidad actual (RPM)", "%.0f", shooter.getVelocityRpm());
-    double freeSpeedRpm = testCommand.getFreeSpeedRpm();
-    if (Double.isFinite(freeSpeedRpm)) {
-      telemetry.addData("Free speed (RPM)", "%.0f", freeSpeedRpm);
+    double velocity = shooter.getVelocityTicksPerSecond();
+    telemetry.addData("Velocidad (ticks/s)", "%.1f", velocity);
+    telemetry.addData("Velocidad estimada (RPM)", "%.0f", ShooterPanels.estimateRpm(velocity));
+    double freeSpeedTicksPerSecond = testCommand.getFreeSpeedTicksPerSecond();
+    if (Double.isFinite(freeSpeedTicksPerSecond)) {
+      telemetry.addData("Velocidad libre (ticks/s)", "%.1f", freeSpeedTicksPerSecond);
+      telemetry.addData("Velocidad libre estimada (RPM)", "%.0f",
+          ShooterPanels.estimateRpm(freeSpeedTicksPerSecond));
     }
     telemetry.update();
   }
