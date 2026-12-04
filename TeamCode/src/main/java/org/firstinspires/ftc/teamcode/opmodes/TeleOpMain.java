@@ -10,6 +10,7 @@ import org.firstinspires.ftc.teamcode.commands.ShooterCommand;
 import org.firstinspires.ftc.teamcode.commands.TopeCommand;
 import org.firstinspires.ftc.teamcode.commands.TurretAimCommand;
 import org.firstinspires.ftc.teamcode.constants.OdometryAimConfig;
+import org.firstinspires.ftc.teamcode.constants.PollenServoConfig;
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 import org.firstinspires.ftc.teamcode.constants.ShooterConfig;
 import org.firstinspires.ftc.teamcode.control.ShooterRecovery;
@@ -17,9 +18,9 @@ import org.firstinspires.ftc.teamcode.subsystems.DriveSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.PinpointSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
-import org.firstinspires.ftc.teamcode.subsystems.TopeSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.TwoPositionServoSubsystem;
 
 public abstract class TeleOpMain extends CommandOpMode {
   private static final String[] SHOT_ROWS = {
@@ -36,11 +37,13 @@ public abstract class TeleOpMain extends CommandOpMode {
   private IntakeSubsystem intakeSubsystem;
   private ShooterSubsystem shooterSubsystem;
   private TransferSubsystem transferSubsystem;
-  private TopeSubsystem topeSubsystem;
+  private TwoPositionServoSubsystem topeSubsystem;
+  private TwoPositionServoSubsystem pollenServo;
   private TurretSubsystem turretSubsystem;
   private PinpointSubsystem pinpointSubsystem;
   private TurretAimCommand turretCommand;
   private String turretStatus = "Configurar odometria y objetivos; reiniciar OpMode";
+  private boolean pollenServoLowered;
 
   protected abstract boolean isRedAlliance();
 
@@ -61,8 +64,10 @@ public abstract class TeleOpMain extends CommandOpMode {
     shooterSubsystem = new ShooterSubsystem(hardwareMap);
     intakeSubsystem = new IntakeSubsystem(hardwareMap);
     transferSubsystem = new TransferSubsystem(hardwareMap);
-    topeSubsystem = new TopeSubsystem(hardwareMap, RobotConstants.TOPE_REST_POSITION,
-        RobotConstants.TOPE_ACTIVE_POSITION);
+    topeSubsystem = new TwoPositionServoSubsystem(hardwareMap, RobotConstants.TOPE_SERVO,
+        RobotConstants.TOPE_REST_POSITION, RobotConstants.TOPE_ACTIVE_POSITION);
+    pollenServo = new TwoPositionServoSubsystem(hardwareMap, RobotConstants.POLLEN_SERVO,
+        PollenServoConfig.upPosition, PollenServoConfig.downPosition);
   }
 
   private void initializeTurretAndPinpoint() {
@@ -98,6 +103,7 @@ public abstract class TeleOpMain extends CommandOpMode {
   private void showInitializationStatus() {
     telemetry.addData("Torreta", turretStatus);
     telemetry.addData("Tope", topeSubsystem.getStatus());
+    telemetry.addData("Servo de polen (Y mando 1)", pollenServo.getStatus());
     telemetry.addData("Shooter configurado (ticks/s)", ShooterConfig.SHOOTER_TARGET_TICKS_PER_SECOND);
     telemetry.update();
   }
@@ -105,6 +111,8 @@ public abstract class TeleOpMain extends CommandOpMode {
   @Override
   public void preRun() {
     controls.start();
+    pollenServoLowered = false;
+    pollenServo.setActive(false);
     if (ShooterConfig.recordTrace) {
       shooterTrace.start(AppUtil.ROBOT_DATA_DIR, System.nanoTime() * 1e-9);
     }
@@ -130,6 +138,10 @@ public abstract class TeleOpMain extends CommandOpMode {
   public void run() {
     controls.sampleFireTrigger();
     super.run();
+    if (controls.togglePollenServoPressed()) {
+      pollenServoLowered = !pollenServoLowered;
+      pollenServo.setActive(pollenServoLowered);
+    }
     recordShot();
     showRunningStatus();
   }
@@ -181,6 +193,8 @@ public abstract class TeleOpMain extends CommandOpMode {
     telemetry.addData("Shooter potencia", shooterSubsystem.getOutputPower());
     telemetry.addData("Intake / Transfer", intakeCommand.getStatus());
     telemetry.addData("Tope", topeSubsystem.getStatus());
+    telemetry.addData("Servo de polen (Y mando 1)", pollenServo.available()
+        ? (pollenServoLowered ? "Abajo" : "Arriba") : pollenServo.getStatus());
     telemetry.addData("Potencia maxima chasis", RobotConstants.DRIVE_MAX_POWER);
     telemetry.update();
   }
@@ -192,6 +206,7 @@ public abstract class TeleOpMain extends CommandOpMode {
         transferSubsystem == null ? null : transferSubsystem::stop,
         shooterSubsystem == null ? null : shooterSubsystem::stop,
         topeSubsystem == null ? null : topeSubsystem::stop,
+        pollenServo == null ? null : pollenServo::stop,
         turretSubsystem == null ? null : turretSubsystem::stop,
         intakeSubsystem == null ? null : intakeSubsystem::stop,
         driveSubsystem == null ? null : driveSubsystem::stop,

@@ -27,6 +27,8 @@ public class RobotConstants {
   public static final double TOPE_REST_POSITION = 0.5;
   public static final double TOPE_ACTIVE_POSITION = 0.2;
 
+  public static final String POLLEN_SERVO = "pollenServo";
+
   // Shooter motor configuration name.
   public static final String SHOOTER_MOTOR = "shooterMotor";
   // REV HD Hex bare motor encoder; wheel transmission is 1:1.

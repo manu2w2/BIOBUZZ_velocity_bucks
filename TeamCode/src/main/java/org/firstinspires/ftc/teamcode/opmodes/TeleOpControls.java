@@ -13,6 +13,7 @@ final class TeleOpControls {
 
   private boolean fireTriggerArmed;
   private boolean fireRequested;
+  private boolean pollenToggleWasHeld;
 
   TeleOpControls(Gamepad gamepad1, Gamepad gamepad2) {
     driverGamepad = gamepad1;
@@ -51,6 +52,14 @@ final class TeleOpControls {
   void start() {
     fireTriggerArmed = !fireTriggerHeld();
     fireRequested = false;
+    pollenToggleWasHeld = driver.getButton(Button.Y);
+  }
+
+  boolean togglePollenServoPressed() {
+    boolean held = driver.getButton(Button.Y);
+    boolean pressed = held && !pollenToggleWasHeld;
+    pollenToggleWasHeld = held;
+    return pressed;
   }
 
   void sampleFireTrigger() {
