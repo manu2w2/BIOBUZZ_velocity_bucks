@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode.constants;
 
 import com.bylazar.configurables.annotations.Configurable;
 import dev.frozenmilk.sinister.loading.Pinned;
-import java.util.Arrays;
 
 // Panels and Sloth-loaded OpModes must share the same static fields.
 @Pinned
@@ -14,10 +13,10 @@ public final class PanelsConfig {
   public static final class ShooterConfig {
     private ShooterConfig() {}
 
-    public static volatile double kSVolts = 0.21;
-    public static volatile double kVVoltsPerTickPerSecond = 0.0053;
-    public static volatile double kPVoltsPerTickPerSecond = 0.02;
-    public static volatile double kDVoltsPerTickPerSecondSquared = 0.005;
+    public static volatile double kS = 0.21;   // V
+    public static volatile double kV = 0.0053; // V/(tick/s)
+    public static volatile double kP = 0.02;   // V/(tick/s)
+    public static volatile double kD = 0.005;  // V/(tick/s²)
     public static volatile double maxTestVolts = 10;
     public static volatile double testTargetTicksPerSecond = 1166.6666666666667;
     public static volatile double SHOOTER_TARGET_TICKS_PER_SECOND = 1160;
@@ -25,13 +24,23 @@ public final class PanelsConfig {
     // 0 = encoder, 1 = characterization, 2 = three closed-loop steps.
     public static volatile int testMode = 0;
     public static volatile boolean recordTrace = false;
+    public static volatile boolean benchPanels = false;
+
+    public static volatile double feedReadyBandPercent = 3.0;
+    public static volatile double feedPauseBandPercent = 6.0;
+    public static volatile double feedStableSeconds = 0.20;
+    public static volatile double topeOpenSeconds = 0.40;
+    public static volatile double topeCloseSeconds = 0.40;
+    public static volatile double feedIntakePower = RobotConstants.INTAKE_FEED_POWER;
+    public static volatile double feedTransferPower = RobotConstants.TRANSFER_FEED_POWER;
+    public static volatile boolean pauseFeedForRecovery = false;
   }
 
   /** Initial values must be verified on the actual robot before calibration. */
   @Pinned
   @Configurable
   public static final class TurretConfig {
-    private TurretConfig() { }
+    private TurretConfig() {}
 
     public static boolean inverted = false;
     public static double motorTicksPerRevolution = 28.0;
@@ -46,27 +55,29 @@ public final class PanelsConfig {
     public static double positionKp = 0.01; // power per degree; initial estimate
     public static double toleranceDegrees = 2.0;
     public static double maxPower = 0.15;
+
+    // Set from field and bench measurements before INIT.
+    public static boolean aimEnabled = false;
+    public static boolean compensateMotion = true;
+    public static double zeroHeadingDeg = 0;
+    public static double maxSpeedIps = 12;
+    public static double maxTurnDps = 25;
+    public static double aimStableSec = 0.15;
+    public static double maxPoseGapSec = 0.15;
+    public static double feedDelaySec = -1;
+    public static double flightTimeSec = -1;
+
+    public static double ticksPerTurn() {
+      return motorTicksPerRevolution * gearboxRatio3 * gearboxRatio4 * turretGearTeeth / motorGearTeeth;
+    }
   }
 
-  @Pinned
-  @Configurable
-  public static final class CellVisionConfig {
-    private CellVisionConfig() {}
-
-    public static volatile int pipeline = 0;
-    public static volatile double upperCellImageRollDegrees = 0;
-    public static volatile double txOffsetDegrees = 0;
-    // Camera-positive tx points right; positive turret degrees follow the encoder.
-    public static volatile boolean invertTx = true;
-  }
-
-  /** Field coordinates are inches; heading and turret mounting angles are CCW degrees. */
+  /** The Pinpoint tracking point is the center of the turret pivot hole. */
   @Pinned
   @Configurable
   public static final class OdometryAimConfig {
-    private OdometryAimConfig() { }
-    // Set true only after measuring every value and testing the coordinate convention.
-    public static boolean measuredConfigurationConfirmed = false;
+    private OdometryAimConfig() {}
+
     public static double xPodOffsetMm = -37.450;
     public static double yPodOffsetMm = -174.705;
     public static boolean reverseX = false;
@@ -74,43 +85,19 @@ public final class PanelsConfig {
     public static double initialXInches = 0;
     public static double initialYInches = 0;
     public static double initialHeadingDegrees = 0;
-    public static double turretForwardInches = 0;
-    public static double turretLeftInches = 0;
-    public static double turretZeroDegrees = 0;
-    // Robot position on the selected field axis chooses the CELL target.
-    public static boolean splitOnX = true;
-    public static double splitCoordinateInches = 0;
-    public static boolean rightOnGreaterSide = true;
-    public static double redLeftX = 58;
-    public static double redLeftY = 58;
-    public static double redRightX = 58;
-    public static double redRightY = 84;
-    public static double blueLeftX = 84;
-    public static double blueLeftY = 58;
-    public static double blueRightX = 84;
-    public static double blueRightY = 84;
 
-    public static boolean valid() {
-      if (!measuredConfigurationConfirmed) {
-        return false;
-      }
-      for (double value : numericValues()) if (!Double.isFinite(value)) return false;
-      return (redLeftX != redRightX || redLeftY != redRightY)
-          && (blueLeftX != blueRightX || blueLeftY != blueRightY);
-    }
-
-    /** Snapshot used to stop tracking if field calibration changes during an OpMode. */
-    public static String signature() {
-      return RobotConstants.PINPOINT_ODOMETRY + ":" + reverseX + ":" + reverseY + ":" + splitOnX + ":" + rightOnGreaterSide
-          + Arrays.toString(numericValues());
-    }
-
-    private static double[] numericValues() {
-      return new double[] {xPodOffsetMm, yPodOffsetMm, initialXInches, initialYInches,
-          initialHeadingDegrees, turretForwardInches, turretLeftInches, turretZeroDegrees,
-          splitCoordinateInches, redLeftX, redLeftY, redRightX, redRightY,
-          blueLeftX, blueLeftY, blueRightX, blueRightY};
-    }
+    // Inches in the BIOBUZZ field frame. The aim calculation uses only X and Y.
+    public static double redPublicX = -12.74;
+    public static double redPublicY = -16.52;
+    public static double redScoringX = -12.74;
+    public static double redScoringY = 16.52;
+    public static double bluePublicX = 12.76;
+    public static double bluePublicY = -16.52;
+    public static double blueScoringX = 12.76;
+    public static double blueScoringY = 16.52;
+    public static final double CELL_HEIGHT_IN = 58.26;
+    public static double sideBoundaryY = 0;
+    public static double sideMarginIn = 2;
   }
 
   @Pinned

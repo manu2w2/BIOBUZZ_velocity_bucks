@@ -3,10 +3,14 @@ package org.firstinspires.ftc.teamcode.subsystems;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
+import com.seattlesolvers.solverslib.command.Command;
+import com.seattlesolvers.solverslib.command.CommandBase;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
 import com.seattlesolvers.solverslib.hardware.motors.Motor;
 import com.seattlesolvers.solverslib.hardware.motors.MotorEx;
 import java.util.List;
+import java.util.function.BooleanSupplier;
+import org.firstinspires.ftc.teamcode.constants.PanelsConfig.ShooterConfig;
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 import org.firstinspires.ftc.teamcode.control.ShooterVelocityController;
 
@@ -17,9 +21,12 @@ public class ShooterSubsystem extends SubsystemBase {
   private double batteryVolts, ticksPerSecond;
   private boolean valid;
   private String fault = "";
-  private double targetTicksPerSecond;
+  private double targetRpm;
+  private double measuredRpm;
   private double outputPower;
   private long lastUpdateNanos;
+  private long lowSpeedSince;
+  private boolean motionFault;
 
   public ShooterSubsystem(HardwareMap hardwareMap) {
     voltageSensors = hardwareMap.getAll(VoltageSensor.class);
@@ -32,31 +39,88 @@ public class ShooterSubsystem extends SubsystemBase {
     motor.setRunMode(Motor.RunMode.RawPower);
   }
 
-  public void setTargetTicksPerSecond(double ticksPerSecond) {
-    if (!Double.isFinite(ticksPerSecond) || ticksPerSecond < 0
-        || ticksPerSecond > RobotConstants.SHOOTER_FREE_SPEED_TICKS_PER_SECOND) {
-      throw new IllegalArgumentException("Invalid shooter target (ticks/s)");
+  public Command teleOpCommand(BooleanSupplier toggleButton, BooleanSupplier fireRequested) {
+    return new CommandBase() {
+      private boolean toggleWasPressed;
+      private boolean manualEnabled;
+
+      @Override
+      public void initialize() {
+        toggleWasPressed = toggleButton.getAsBoolean();
+        manualEnabled = false;
+        stop();
+      }
+
+      @Override
+      public void execute() {
+        boolean pressed = toggleButton.getAsBoolean();
+        if (pressed && !toggleWasPressed) {
+          manualEnabled = !manualEnabled;
+        }
+        toggleWasPressed = pressed;
+        if (manualEnabled || fireRequested.getAsBoolean()) {
+          double rpm = ShooterVelocityController.toRpm(ShooterConfig.SHOOTER_TARGET_TICKS_PER_SECOND);
+          if (rpm != getTargetRpm() && Double.isFinite(rpm)
+              && rpm > 0 && rpm <= RobotConstants.SHOOTER_FREE_SPEED_RPM) {
+            setTargetRpm(rpm);
+          }
+          if (isActive()) update();
+        } else if (isActive()) {
+          stop();
+        }
+      }
+
+      @Override
+      public void end(boolean interrupted) {
+        stop();
+      }
+    }.addRequirements(this);
+  }
+
+  public void setTargetTicksPerSecond(double speed) {
+    setTargetRpm(ShooterVelocityController.toRpm(speed));
+  }
+
+  public void setTargetRpm(double rpm) {
+    if (!Double.isFinite(rpm) || rpm < 0 || rpm > RobotConstants.SHOOTER_FREE_SPEED_RPM) {
+      throw new IllegalArgumentException("Invalid shooter target RPM");
     }
-    if (ticksPerSecond == 0) {
+    if (rpm == 0) {
       stop();
       return;
     }
-    targetTicksPerSecond = ticksPerSecond;
+    targetRpm = rpm;
     controller.reset();
     lastUpdateNanos = 0;
   }
 
   /** Called while the shooter command owns the subsystem. */
   public void update() {
+    if (motionFault) return;
     if (!sample()) {
+      lowSpeedSince = 0;
       disableOutput();
       return;
     }
-    if (targetTicksPerSecond <= 0) return;
+    if (targetRpm <= 0) return;
     long now = System.nanoTime();
-    double dt = (now - lastUpdateNanos) * 1e-9;
+    double dt = lastUpdateNanos == 0 ? 0 : (now - lastUpdateNanos) * 1e-9;
     lastUpdateNanos = now;
-    applyVolts(controller.calculateVolts(targetTicksPerSecond, ticksPerSecond, dt));
+    if (outputPower >= 0.40 && measuredRpm < 0.10 * targetRpm) {
+      if (lowSpeedSince == 0) lowSpeedSince = now;
+      if (now - lowSpeedSince >= 1_500_000_000L) {
+        motionFault = true;
+        valid = false;
+        fault = "Sin avance del shooter: apagar para rearmar";
+        disableOutput();
+        return;
+      }
+    } else {
+      lowSpeedSince = 0;
+    }
+    double target = ShooterVelocityController.toTicksPerSecond(targetRpm);
+    double volts = controller.calculateVolts(target, ticksPerSecond, dt);
+    applyVolts(volts);
   }
 
   private boolean sample() {
@@ -74,8 +138,9 @@ public class ShooterSubsystem extends SubsystemBase {
     } catch (RuntimeException unavailable) {
       batteryVolts = Double.NaN;
     }
-    valid = Double.isFinite(batteryVolts) && Double.isFinite(ticksPerSecond);
-    fault = !Double.isFinite(ticksPerSecond) ? "Encoder invalido"
+    measuredRpm = ShooterVelocityController.toRpm(ticksPerSecond);
+    valid = Double.isFinite(batteryVolts) && Double.isFinite(measuredRpm);
+    fault = !Double.isFinite(measuredRpm) ? "Encoder invalido"
         : !Double.isFinite(batteryVolts) ? "Voltaje del Hub invalido" : "";
     return valid;
   }
@@ -87,7 +152,8 @@ public class ShooterSubsystem extends SubsystemBase {
       disableOutput();
       return;
     }
-    outputPower = Math.max(0, Math.min(RobotConstants.SHOOTER_MAX_POWER, volts / batteryVolts));
+    double power = volts / batteryVolts;
+    outputPower = Math.max(0, Math.min(RobotConstants.SHOOTER_MAX_POWER, power));
     motor.set(outputPower);
   }
 
@@ -99,7 +165,7 @@ public class ShooterSubsystem extends SubsystemBase {
   }
 
   public void testVolts(double volts) {
-    targetTicksPerSecond = 0;
+    targetRpm = 0;
     if (sample()) applyVolts(volts);
     else disableOutput();
   }
@@ -109,7 +175,7 @@ public class ShooterSubsystem extends SubsystemBase {
   }
 
   public void applyTestVolts(double volts) {
-    if (valid && targetTicksPerSecond == 0) applyVolts(volts);
+    if (valid && targetRpm == 0) applyVolts(volts);
   }
 
   public double appliedVolts() {
@@ -122,14 +188,22 @@ public class ShooterSubsystem extends SubsystemBase {
   public ShooterVelocityController controller() { return controller; }
 
   public boolean isActive() {
-    return targetTicksPerSecond > 0;
+    return targetRpm > 0;
   }
 
-  public double getTargetTicksPerSecond() {
-    return targetTicksPerSecond;
+  public double getTargetRpm() {
+    return targetRpm;
   }
+  public double getTargetTicksPerSecond() {
+    return ShooterVelocityController.toTicksPerSecond(targetRpm);
+  }
+
   public double getVelocityTicksPerSecond() {
     return ticksPerSecond;
+  }
+
+  public double getVelocityRpm() {
+    return measuredRpm;
   }
   public double getOutputPower() {
     return outputPower;
@@ -140,7 +214,7 @@ public class ShooterSubsystem extends SubsystemBase {
       stop();
       return;
     }
-    targetTicksPerSecond = 0;
+    targetRpm = 0;
     outputPower = RobotConstants.SHOOTER_MAX_POWER;
     motor.set(outputPower);
   }
@@ -160,9 +234,11 @@ public class ShooterSubsystem extends SubsystemBase {
   }
 
   public void stop() {
-    targetTicksPerSecond = 0;
+    targetRpm = 0;
     outputPower = 0;
     lastUpdateNanos = 0;
+    lowSpeedSince = 0;
+    motionFault = false;
     controller.reset();
     // Use set(0) to keep MotorEx's cached power consistent for the next start.
     motor.set(0);

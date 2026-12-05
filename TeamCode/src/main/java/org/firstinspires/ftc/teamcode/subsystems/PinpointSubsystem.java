@@ -6,20 +6,40 @@ import com.seattlesolvers.solverslib.command.SubsystemBase;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
+import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 import org.firstinspires.ftc.teamcode.constants.PanelsConfig.OdometryAimConfig;
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 
 public class PinpointSubsystem extends SubsystemBase {
+  /** Position and velocity in the field frame set during INIT. */
+  public static final class Sample {
+    public final double x, y, heading, vx, vy, turnRate;
+
+    public Sample(double x, double y, double heading, double vx, double vy, double turnRate) {
+      this.x = x;
+      this.y = y;
+      this.heading = heading;
+      this.vx = vx;
+      this.vy = vy;
+      this.turnRate = turnRate;
+    }
+  }
+
   private final GoBildaPinpointDriver pinpoint;
-  private final String configurationSignature;
+  private final Pose2D initialPose;
   private boolean poseInitialized;
   private boolean initializationClosed;
 
   public PinpointSubsystem(HardwareMap hardwareMap) {
-    if (!OdometryAimConfig.valid()) {
-      throw new IllegalStateException("Odometry not configured");
+    if (!Double.isFinite(OdometryAimConfig.xPodOffsetMm)
+        || !Double.isFinite(OdometryAimConfig.yPodOffsetMm)
+        || !Double.isFinite(OdometryAimConfig.initialXInches)
+        || !Double.isFinite(OdometryAimConfig.initialYInches)
+        || !Double.isFinite(OdometryAimConfig.initialHeadingDegrees)) {
+      throw new IllegalArgumentException("Configuracion de Pinpoint invalida");
     }
-    configurationSignature = OdometryAimConfig.signature();
+    initialPose = new Pose2D(DistanceUnit.INCH, OdometryAimConfig.initialXInches,
+        OdometryAimConfig.initialYInches, AngleUnit.DEGREES, OdometryAimConfig.initialHeadingDegrees);
     pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, RobotConstants.PINPOINT_ODOMETRY);
     pinpoint.setOffsets(OdometryAimConfig.xPodOffsetMm, OdometryAimConfig.yPodOffsetMm, DistanceUnit.MM);
     pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
@@ -34,11 +54,24 @@ public class PinpointSubsystem extends SubsystemBase {
     initializationClosed = true;
   }
 
-  /** Returns null if the pose is not trustworthy or configuration was changed. */
+  public GoBildaPinpointDriver.DeviceStatus status() {
+    return pinpoint.getDeviceStatus();
+  }
+
+  /** Reads the pose and cached velocities from the same bulk update. */
+  public Sample readSample() {
+    Pose2D pose = readPose();
+    if (pose == null) return null;
+    double vx = pinpoint.getVelX(DistanceUnit.INCH);
+    double vy = pinpoint.getVelY(DistanceUnit.INCH);
+    double turnRate = pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.DEGREES);
+    if (!Double.isFinite(vx) || !Double.isFinite(vy) || !Double.isFinite(turnRate)) return null;
+    return new Sample(pose.getX(DistanceUnit.INCH), pose.getY(DistanceUnit.INCH),
+        pose.getHeading(AngleUnit.DEGREES), vx, vy, turnRate);
+  }
+
+  /** Returns null if the sensor does not have a valid initialized pose. */
   public Pose2D readPose() {
-    if (!OdometryAimConfig.valid() || !configurationSignature.equals(OdometryAimConfig.signature())) {
-      return null;
-    }
     pinpoint.update();
     if (pinpoint.getDeviceStatus() != GoBildaPinpointDriver.DeviceStatus.READY) {
       return null;
@@ -47,8 +80,7 @@ public class PinpointSubsystem extends SubsystemBase {
       if (initializationClosed) {
         return null;
       }
-      pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, OdometryAimConfig.initialXInches,
-          OdometryAimConfig.initialYInches, AngleUnit.DEGREES, OdometryAimConfig.initialHeadingDegrees));
+      pinpoint.setPosition(initialPose);
       poseInitialized = true;
       // Require a subsequent hardware read after setting pose.
       return null;

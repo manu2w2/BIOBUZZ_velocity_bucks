@@ -9,7 +9,7 @@ import com.seattlesolvers.solverslib.hardware.motors.MotorEx;
 import org.firstinspires.ftc.teamcode.constants.PanelsConfig.TurretConfig;
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 
-/** Relative encoder position is valid only after the operator confirms physical center. */
+/** Relative encoder position uses the physical center as its reference. */
 public class TurretSubsystem extends SubsystemBase {
   private final MotorEx motor;
   private final PController controller = new PController(0);
@@ -36,7 +36,8 @@ public class TurretSubsystem extends SubsystemBase {
   /** Call only after physically positioning the stopped turret at its known center. */
   public boolean confirmCenter() {
     stop();
-    double ticks = configuredTicksPerTurn();
+    calibrated = false;
+    double ticks = TurretConfig.ticksPerTurn();
     if (!validGeometry(ticks)) {
       return false;
     }
@@ -63,29 +64,34 @@ public class TurretSubsystem extends SubsystemBase {
     return true;
   }
 
-  public boolean setRelativeTargetDegrees(double delta) {
-    if (!isCalibrationValid()) {
+  public boolean sampleAngle() {
+    if (!isCalibrationValid()) return false;
+    currentDegrees = (motor.getCurrentPosition() - (double) centerTicks) * 360.0 / ticksPerTurn;
+    return true;
+  }
+
+  /** Applies output using the same encoder sample that was used for aiming. */
+  public boolean update() {
+    return update(TurretConfig.maxPower);
+  }
+
+  public boolean update(double powerLimit) {
+    if (!isCalibrationValid() || !validControl() || !hasTarget
+        || !Double.isFinite(powerLimit) || powerLimit <= 0) {
       stop();
       return false;
     }
-    return setTargetDegrees(readEncoderDegrees() + delta);
-  }
-
-  /** Run regularly only while a command owns this subsystem. */
-  public void update() {
-    if (!isCalibrationValid() || !validControl() || !hasTarget) {
-      stop();
-      return;
-    }
-    currentDegrees = readEncoderDegrees();
     controller.setP(TurretConfig.positionKp);
     controller.setSetPoint(targetDegrees);
     output = controller.calculate(currentDegrees);
-    output = Math.max(-TurretConfig.maxPower, Math.min(TurretConfig.maxPower, output));
+    double limit = Math.min(powerLimit, TurretConfig.maxPower);
+    output = Math.max(-limit, Math.min(limit, output));
     if (Math.abs(targetDegrees - currentDegrees) <= TurretConfig.toleranceDegrees
         || (currentDegrees <= minAngle && output < 0)
         || (currentDegrees >= maxAngle && output > 0)) output = 0;
     motor.set(output);
+    return currentDegrees >= minAngle && currentDegrees <= maxAngle
+        && Math.abs(targetDegrees - currentDegrees) <= TurretConfig.toleranceDegrees;
   }
 
   public void stop() {
@@ -108,23 +114,14 @@ public class TurretSubsystem extends SubsystemBase {
     return output;
   }
 
-  private double readEncoderDegrees() {
-    return (motor.getCurrentPosition() - (double) centerTicks) * 360.0 / ticksPerTurn;
-  }
-
   private boolean isCalibrationValid() {
-    double configuredTicks = configuredTicksPerTurn();
+    double configuredTicks = TurretConfig.ticksPerTurn();
     if (calibrated && (!validGeometry(configuredTicks) || configuredTicks != ticksPerTurn
         || minAngle != TurretConfig.minAngleDegrees || maxAngle != TurretConfig.maxAngleDegrees
         || inverted != TurretConfig.inverted)) {
       calibrated = false;
     }
     return calibrated;
-  }
-
-  private double configuredTicksPerTurn() {
-    return TurretConfig.motorTicksPerRevolution * TurretConfig.gearboxRatio3
-        * TurretConfig.gearboxRatio4 * TurretConfig.turretGearTeeth / TurretConfig.motorGearTeeth;
   }
 
   private boolean validGeometry(double ticks) {

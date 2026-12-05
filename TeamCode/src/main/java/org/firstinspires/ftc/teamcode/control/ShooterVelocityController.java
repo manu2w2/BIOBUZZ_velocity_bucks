@@ -4,30 +4,45 @@ import org.firstinspires.ftc.teamcode.constants.PanelsConfig.ShooterConfig;
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 
 public class ShooterVelocityController {
-  private double previous = Double.NaN;
-  private double acceleration;
-  public double feedforwardVolts, proportionalVolts, derivativeVolts;
+  private double lastSpeed = Double.NaN;
+  private double filteredAccel;
+  public double ffVolts, pVolts, dVolts;
 
-  public double calculateVolts(double target, double measured, double dt) {
-    if (target <= 0 || !Double.isFinite(target) || !Double.isFinite(measured)) {
+  public static double toRpm(double ticksPerSecond) {
+    return ticksPerSecond * 60 / RobotConstants.SHOOTER_TICKS_PER_REVOLUTION;
+  }
+
+  public static double toTicksPerSecond(double rpm) {
+    return rpm * RobotConstants.SHOOTER_TICKS_PER_REVOLUTION / 60;
+  }
+
+  /** Takes speeds in ticks/s and dt in seconds. */
+  public double calculateVolts(double target, double speed, double dt) {
+    if (target <= 0 || !Double.isFinite(target) || !Double.isFinite(speed)) {
       reset();
       return 0;
     }
-    if (Double.isFinite(previous) && dt > 0 && dt <= 0.25) {
-      double alpha = dt / (RobotConstants.SHOOTER_DERIVATIVE_FILTER_SECONDS + dt);
-      acceleration += alpha * ((measured - previous) / dt - acceleration);
+    if (Double.isFinite(lastSpeed) && dt > 0 && dt <= 0.25) {
+      double accel = (speed - lastSpeed) / dt;
+      double alpha = dt / (RobotConstants.SHOOTER_D_FILTER_SEC + dt);
+      filteredAccel += alpha * (accel - filteredAccel);
     } else {
-      acceleration = 0;
+      filteredAccel = 0;
     }
-    previous = measured;
-    feedforwardVolts = ShooterConfig.kSVolts + ShooterConfig.kVVoltsPerTickPerSecond * target;
-    proportionalVolts = ShooterConfig.kPVoltsPerTickPerSecond * (target - measured);
-    derivativeVolts = -ShooterConfig.kDVoltsPerTickPerSecondSquared * acceleration;
-    return feedforwardVolts + proportionalVolts + derivativeVolts;
+    lastSpeed = speed;
+
+    double error = target - speed;
+    ffVolts = ShooterConfig.kS + ShooterConfig.kV * target;
+    pVolts = ShooterConfig.kP * error;
+    dVolts = -ShooterConfig.kD * filteredAccel;
+    return ffVolts + pVolts + dVolts;
   }
 
   public void reset() {
-    previous = Double.NaN;
-    acceleration = feedforwardVolts = proportionalVolts = derivativeVolts = 0;
+    lastSpeed = Double.NaN;
+    filteredAccel = 0;
+    ffVolts = 0;
+    pVolts = 0;
+    dVolts = 0;
   }
 }

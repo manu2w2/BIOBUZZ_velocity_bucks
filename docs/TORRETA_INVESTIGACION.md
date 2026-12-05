@@ -1,6 +1,6 @@
 # Investigación inicial de la torreta
 
-Revisado el 17 de noviembre de 2026. Este documento registra el diseño pendiente; no valida el mecanismo físico ni habilita movimiento.
+Investigación del 17 de noviembre de 2026 y guía de puesta a punto de la torreta y Pinpoint. El apuntado asistido de TeleOp usa Pinpoint y arranca deshabilitado en la configuración del proyecto.
 
 ## BIOBUZZ
 
@@ -16,24 +16,44 @@ Aztecbot 22571 participó en el México Premier Event de julio de 2026, en la te
 - Sus relaciones, límites, ganancia y coordenadas corresponden a su robot y no se deben asumir para este. Su constructor reinicia el encoder sin homing; esto solo representa un cero físico si el mecanismo empieza en la referencia conocida. Su cálculo usa una pose de Pedro, que no debe activarse en el TeleOp actual. Su `periodic()` accede a la pose antes de comprobar `enabled` y requiere que se haya establecido.
 - En BIOBUZZ, un punto fijo por sí solo no confirma cuál CELL está hacia arriba. Si se añade apuntado asistido, necesitará identificación y datos vigentes del blanco, comportamiento ante pérdida de señal, límites mecánicos verificados y una alternativa manual.
 
-## Datos necesarios antes de implementar el movimiento
+## Referencia física y geometría
 
-El equipo confirmó HD Hex con encoder, cajas reales 2.89:1 y 3.61:1, engrane del motor de 47 dientes y de la torreta de 100; relación total ≈22.197:1 y ≈621.5 cuentas por vuelta. Limelight 3A en torreta; cero mediante colocación manual centrada. Se solicitó 180° de recorrido total: límites provisionales −90° a +90°, sujetos a prueba de holgura de cables. No existen sensores de límite.
+El equipo confirmó HD Hex con encoder, cajas reales 2.89:1 y 3.61:1, engrane del motor de 47 dientes y de la torreta de 100, con una relación total de aproximadamente 22.197:1 y 621.5 cuentas por vuelta. TeleOp toma automáticamente como cero la posición del encoder al pulsar INIT. Coloca la torreta en su centro físico antes de ese paso. Los límites provisionales van de −90° a +90° y requieren comprobar la holgura de cables. El encoder y el cero físico determinan los límites por software.
 
-`PanelsConfig.TurretConfig` expone la configuración en Panels; `TurretSubsystem` utiliza `MotorEx` y `PController`, requiere confirmación explícita del centro, bloquea objetivos fuera del rango y detiene al invalidar parámetros. La ganancia y potencia son valores iniciales sin ajuste. Los límites dependen de un cero correcto y encoder funcional: no sustituyen sensores. Los TeleOp de alianza crean el subsistema únicamente cuando se confirme la configuración de odometría.
+Manuel midió los offsets de los pods desde el **centro del agujero de la torreta**. El punto de seguimiento de Pinpoint es ese mismo pivote, con X pod **−37.450 mm** e Y pod **−174.705 mm**. El Hardware Map usa `pinpoint`. La pose inicial predeterminada es `(0, 0, 0°)`. Antes de habilitar el seguimiento, cambia esa pose por la posición y el rumbo medidos del pivote en la cancha.
 
-Falta integrar el seguimiento de la Limelight y verificar pipeline, identificación de CELL, orientación y calibración de cámara respecto al shooter. Un tag individual puede estar descentrado respecto a la abertura; no se debe confundir con el centro del cluster. Debe detenerse al perder o envejecer la detección y evitar apuntar a una CELL no válida. No copiar límites de otros robots ni realizar homing contra topes desconocidos.
+## Apuntado con Pinpoint
 
-## Apuntado basado en odometría
+El origen está en el centro de los tapetes. Desde el público, +X va hacia el HIVE azul, +Y hacia el lado de puntuación y el rumbo positivo gira de +X hacia +Y. Pinpoint recibe la pose en este marco durante INIT. Verifica los signos con el chasis a 0° y a 90° antes de usar las velocidades para apuntar. [Guía de goBILDA Pinpoint](https://www.gobilda.com/content/user_manuals/3110-0002-0001%20User%20Guide.pdf#page=6)
 
-Se solicita seleccionar el punto de la HIVE según el lado del campo y orientar la torreta desde la pose del robot. `TurretAimGeometry` calcula el ángulo relativo con `atan2`, orientación del robot, desplazamiento del pivote y orientación del cero; utiliza distancias en una unidad común y ángulos en grados antihorarios. Rechaza datos no finitos y la posición coincidente con el objetivo. El Pinpoint se lee directamente sin Follower; cada TeleOp fija su alianza y el comando selecciona el punto por lado según el eje y umbral configurados. Los offsets, pose inicial, marco y coordenadas reales aún deben medirse.
+La alianza y el lado Y seleccionan la CELL nominal. Dentro de la franja de cruce se conserva el último lado elegido. Si el robot arranca dentro de esa franja, espera a salir para elegir. El blanco virtual se calcula como `CELL − velocidad × (demora de salida + tiempo de vuelo)`. La torreta apunta desde su pivote a ese blanco en el plano horizontal. El piloto confirma que la CELL elegida esté arriba.
 
-Una CELL se mueve cuando el HIVE bascula: la odometría por sí sola no determina qué CELL está orientada hacia arriba. Antes de automatizar el disparo es necesario un estado de HIVE fiable o confirmación del operador; no tratar los AprilTags móviles como puntos fijos de localización. La Limelight de la torreta queda pendiente de configuración e integración.
+| Parámetros | Valor inicial y ajuste |
+| --- | --- |
+| `OdometryAimConfig.initialXInches`, `initialYInches`, `initialHeadingDegrees` | 0, 0 y 0°. Medir el pivote y el rumbo real antes de INIT. |
+| Coordenadas nominales de CELL | Según alianza, X de −12.74 o +12.76 in y Y de −16.52 o +16.52 in. Z = 58.26 in documenta la altura. Los X e Y de cada CELL se ajustan por separado antes de INIT. |
+| `sideBoundaryY`, `sideMarginIn` | Frontera Y = 0 in y margen provisional de 2 in por lado. Ajustar con trazas de cruces en INIT. |
+| `TurretConfig.aimEnabled`, `compensateMotion` | Asistencia apagada y compensación activada por defecto. Se leen en INIT. Para probar seguimiento nominal, configurar `aimEnabled=true` y `compensateMotion=false`. |
+| `zeroHeadingDeg` | 0°. Medir la diferencia entre el rumbo del chasis y la dirección del shooter con la torreta en su centro. Se lee en INIT. |
+| `maxSpeedIps`, `maxTurnDps` | Límites iniciales de 12 in/s y 25°/s. Verificar con desplazamientos y giros lentos. Se leen en INIT. |
+| `aimStableSec`, `maxPoseGapSec` | 0.15 s de alineación continua y 0.15 s de intervalo máximo entre muestras. Ajustar con las trazas en INIT. |
+| `feedDelaySec`, `flightTimeSec` | −1 s indica que falta medirlos. Medir con vídeo desde el primer avance ordenado hasta la salida y desde la salida hasta la CELL, respectivamente. La compensación exige ambas medidas antes de INIT. |
+| `positionKp`, `toleranceDegrees`, `maxPower` | 0.01 por grado, 2° y 0.15. Ajustes en vivo con validación. La geometría, los límites y la inversión del encoder requieren un nuevo INIT si cambian. |
 
-## Configuración y operación
+Con la asistencia activa, el tope espera RPM y alineación estables y se vuelven a comprobar al terminar la apertura. Un cambio de CELL con el gatillo sostenido exige soltarlo y volver a presionarlo. Si se pierde alineación o pose con el tope abierto, se corta la alimentación y se cierra el tope. El CSV registra esas transiciones, pero la salida de una pieza exige observación física.
 
-Seleccionar `SolversLib: TeleOp Rojo` o `SolversLib: TeleOp Azul`. El Robot Controller debe usar el nombre fijo `pinpoint`. En el grupo de odometría de `PanelsConfig`, definir los offsets de los pods en milímetros (X pod lateral positivo a la izquierda; Y pod longitudinal positivo hacia adelante), sus direcciones, pose inicial del robot en pulgadas y grados antihorarios, posición del pivote respecto del robot, orientación del cero, coordenadas de las dos CELL de cada alianza y el eje, umbral y sentido que separan ambos lados. La pose inicial, límites y objetivos deben compartir el mismo marco de campo. Los pods seleccionados son goBILDA 4-bar. Los valores cero son provisionales: solo marcar `measuredConfigurationConfirmed` tras medir y comprobar todo y luego reiniciar el OpMode.
+## Diagnóstico de solo telemetría
 
-Con la torreta centrada y el robot inmóvil en la pose inicial configurada antes de INIT, esperar el mensaje `Pose inicial lista` antes de PLAY. Si se pulsa PLAY antes, reiniciar el OpMode. Después de PLAY, gamepad 2 Y confirma el centro físico y el bumper derecho activa o desactiva el apuntado. La selección de lado usa la pose del robot y los puntos configurados; datos inválidos, fallo reportado por Pinpoint, cambio de configuración o un objetivo fuera de alcance detienen el motor y requieren reactivar. Cambiar la configuración del motor o su inversión requiere reiniciar el OpMode y recalibrar el centro. El botón Y no es un sensor y no evita que el operador confirme un centro incorrecto. STOP cancela los comandos y manda potencia cero.
+En la Driver Station, abre **Pruebas → Diagnostico de apuntado (solo telemetria)**. Coloca la torreta en su centro físico antes de INIT y mantén el chasis quieto hasta **Pose lista**. El OpMode configura Pinpoint, toma el cero del encoder y publica las lecturas sin mandar potencia a motores ni posiciones a servos.
 
-La integración de Limelight sigue pendiente. La odometría no identifica si la CELL está arriba ni impide que el piloto dispare o active el transfer; el operador debe comprobarlo. Probar primero sin proyectiles, con potencia reducida, holgura de cables verificada y STOP accesible. No hay detección automática garantizada de encoder desconectado, deslizamiento, deriva de odometría o lectura congelada.
+- Después de START, desplaza el chasis a mano. Comprueba X, Y, rumbo, velocidades y el cambio de CELL al cruzar el margen. Rojo y Azul se muestran en paralelo, sin seleccionar alianza.
+- Compara el ángulo actual de la torreta con los objetivos de la pantalla. Cuando el horizonte está configurado, aparecen además el blanco virtual y la diferencia entre el ángulo nominal y el compensado. El estado **Dentro/Fuera** compara el objetivo mostrado con los límites configurados.
+- Usa el estado de Pinpoint y los tiempos de ciclo y lectura para identificar pérdidas de pose o lecturas lentas. Los tiempos de salida y vuelo requieren una medición aparte con piezas.
+
+## Puesta a punto
+
+1. En **Prueba de centro de torreta**, sin pelotas, con holgura de cables y STOP accesible, colocar la torreta en el centro físico. Y del mando 1 confirma el cero. Mantener A con izquierda o derecha solicita ±8° a potencia de hasta 0.08. Si el encoder informa que sale de ±12°, la prueba se detiene y requiere volver a confirmar el centro. Verificar signo y detención antes de probar recorridos mayores.
+2. Verificar los sentidos de los pods. La X de Pinpoint debe crecer al avanzar, la Y al desplazarse a la izquierda. Mantener el chasis inmóvil hasta **Pose inicial lista** después de INIT. El programa no establece una nueva pose en movimiento si se pulsa START demasiado pronto.
+3. En TeleOp, verificar **Cero guardado en INIT** y **Pose inicial lista**. Activar `benchPanels` y `recordTrace` antes de START para el diagnóstico. Con la torreta despejada y sin piezas, comparar primero reposo y movimientos laterales en ambos sentidos con compensación apagada y encendida.
+4. En banco, medir el pico de RPM con el transfer detenido y los tiempos de apertura, cierre, salida y vuelo. Probar una pieza por intento a la misma distancia y velocidad lateral. Registrar la altura de la primera, error lateral y avance residual tras cortar el transfer. Comparar tandas de dos y cuatro solo después de medir esos tiempos. Variar una sola potencia o la pausa de recuperación por ensayo.
+5. Comparar p50, p95, p99 y máximo en Driver Station con la telemetría de taller y el CSV activados por separado. En los CSV, usar `pinpoint_ms` y `aim_ms` para distinguir lectura de procesamiento. Las pruebas de escritorio cubren la geometría y las interrupciones. Las medidas de tiempo y el comportamiento físico con piezas se validan en el Hub y en cancha.

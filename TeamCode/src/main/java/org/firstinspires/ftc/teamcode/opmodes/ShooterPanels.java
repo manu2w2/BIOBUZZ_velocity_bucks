@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode.opmodes;
 
 import com.bylazar.telemetry.PanelsTelemetry;
 import com.bylazar.telemetry.TelemetryManager;
-import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 import org.firstinspires.ftc.teamcode.control.ShooterVelocityController;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 
@@ -13,7 +12,7 @@ public final class ShooterPanels {
   private double maxVelocity = Double.NEGATIVE_INFINITY;
 
   public static double estimateRpm(double ticksPerSecond) {
-    return ticksPerSecond * 60 / RobotConstants.SHOOTER_TICKS_PER_REVOLUTION;
+    return ShooterVelocityController.toRpm(ticksPerSecond);
   }
 
   public TelemetryManager begin(double now, ShooterSubsystem shooter) {
@@ -29,16 +28,18 @@ public final class ShooterPanels {
     ShooterVelocityController controller = shooter.controller();
     panel.addData("Objetivo_ticks_s", shooter.getTargetTicksPerSecond());
     panel.addData("Rueda_ticks_s", velocity);
-    panel.addData("Rueda_RPM_estimadas", estimateRpm(velocity));
+    panel.addData("Objetivo_RPM", shooter.getTargetRpm());
+    panel.addData("Rueda_RPM", estimateRpm(velocity));
     panel.addData("Min_intervalo_ticks_s", minVelocity);
     panel.addData("Max_intervalo_ticks_s", maxVelocity);
     minVelocity = Double.POSITIVE_INFINITY;
     maxVelocity = Double.NEGATIVE_INFINITY;
     panel.addData("Error_ticks_s", shooter.getTargetTicksPerSecond() - velocity);
+    panel.addData("Error_RPM", shooter.getTargetRpm() - estimateRpm(velocity));
     panel.addData("Hub_V", shooter.batteryVolts());
-    panel.addData("FF_V", controller.feedforwardVolts);
-    panel.addData("P_V", controller.proportionalVolts);
-    panel.addData("D_V", controller.derivativeVolts);
+    panel.addData("FF_V", controller.ffVolts);
+    panel.addData("P_V", controller.pVolts);
+    panel.addData("D_V", controller.dVolts);
     panel.addData("Aplicados_V", shooter.appliedVolts());
     panel.addData("Potencia", shooter.getOutputPower());
     if (!shooter.fault().isEmpty()) panel.addData("Sensor", shooter.fault());

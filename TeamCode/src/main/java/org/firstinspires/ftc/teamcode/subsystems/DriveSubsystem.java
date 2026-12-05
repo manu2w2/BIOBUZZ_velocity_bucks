@@ -2,9 +2,12 @@ package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.seattlesolvers.solverslib.command.Command;
+import com.seattlesolvers.solverslib.command.FunctionalCommand;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
 import com.seattlesolvers.solverslib.drivebase.MecanumDrive;
 import com.seattlesolvers.solverslib.hardware.motors.Motor;
+import java.util.function.DoubleSupplier;
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 
 public class DriveSubsystem extends SubsystemBase {
@@ -33,6 +36,16 @@ public class DriveSubsystem extends SubsystemBase {
 
   public void driveRobotCentric(double strafe, double forward, double turn) {
     drive.driveRobotCentric(strafe, forward, turn);
+  }
+
+  public Command driveRobotCentricCommand(DoubleSupplier strafe, DoubleSupplier forward,
+      DoubleSupplier turn) {
+    return new FunctionalCommand(
+        () -> {},
+        () -> driveRobotCentric(strafe.getAsDouble(), forward.getAsDouble(), turn.getAsDouble()),
+        interrupted -> stop(),
+        () -> false,
+        this);
   }
 
   public void stop() {

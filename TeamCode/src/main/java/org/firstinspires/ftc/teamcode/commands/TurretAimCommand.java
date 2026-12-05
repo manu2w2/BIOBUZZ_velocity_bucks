@@ -1,140 +1,139 @@
 package org.firstinspires.ftc.teamcode.commands;
 
 import com.seattlesolvers.solverslib.command.CommandBase;
-import java.util.function.BooleanSupplier;
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
-import org.firstinspires.ftc.teamcode.constants.PanelsConfig.OdometryAimConfig;
-import org.firstinspires.ftc.teamcode.control.TurretAimGeometry;
+import java.util.function.DoubleSupplier;
+import org.firstinspires.ftc.teamcode.constants.PanelsConfig.TurretConfig;
+import org.firstinspires.ftc.teamcode.control.MovingShotAim;
+import org.firstinspires.ftc.teamcode.control.MovingShotAim.Side;
+import org.firstinspires.ftc.teamcode.control.MovingShotAim.Solution;
 import org.firstinspires.ftc.teamcode.subsystems.PinpointSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.PinpointSubsystem.Sample;
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;
 
-/** Tracks a selected field point; it does not decide whether a CELL is currently scorable. */
-public class TurretAimCommand extends CommandBase {
+public final class TurretAimCommand extends CommandBase {
   private final TurretSubsystem turret;
-  private final PinpointSubsystem odometry;
-  private final BooleanSupplier centerButton;
-  private final BooleanSupplier aimButton;
-  private final BooleanSupplier pauseButton;
-  private final boolean red;
-  private boolean centerWasPressed;
-  private boolean aimWasPressed;
-  private boolean pauseWasPressed;
-  private boolean tracking;
-  private boolean paused;
-  private String status = "Confirmar centro con Y";
-  private double poseX = Double.NaN;
-  private double poseY = Double.NaN;
-  private double poseHeading = Double.NaN;
+  private final PinpointSubsystem pinpoint;
+  private final DoubleSupplier clock;
+  private final MovingShotAim aim;
+  private final double zero = TurretConfig.zeroHeadingDeg;
+  private final double maxSpeed = TurretConfig.maxSpeedIps;
+  private final double maxTurn = TurretConfig.maxTurnDps;
+  private final double stableSec = TurretConfig.aimStableSec;
+  private final double maxGap = TurretConfig.maxPoseGapSec;
+  private final double leadSec = TurretConfig.compensateMotion ? MovingShotAim.measuredLeadSeconds() : 0;
+  private double lastSample = Double.NaN;
+  private double alignedSince = Double.NaN;
+  private boolean ready;
+  private boolean sideChanged;
+  private String status = "Esperando pose de Pinpoint";
+  private Sample sample;
+  private Solution solution;
+  private double angle = Double.NaN;
+  private double pinpointMs = Double.NaN;
+  private double aimMs = Double.NaN;
 
-  public TurretAimCommand(TurretSubsystem turret, PinpointSubsystem odometry,
-      BooleanSupplier centerButton, BooleanSupplier aimButton, BooleanSupplier pauseButton, boolean red) {
+  public TurretAimCommand(TurretSubsystem turret, PinpointSubsystem pinpoint, boolean red) {
+    this(turret, pinpoint, red, () -> System.nanoTime() * 1e-9);
+  }
+
+  TurretAimCommand(TurretSubsystem turret, PinpointSubsystem pinpoint, boolean red, DoubleSupplier clock) {
     this.turret = turret;
-    this.odometry = odometry;
-    this.centerButton = centerButton;
-    this.aimButton = aimButton;
-    this.pauseButton = pauseButton;
-    this.red = red;
-    addRequirements(turret, odometry);
+    this.pinpoint = pinpoint;
+    this.clock = clock;
+    aim = new MovingShotAim(red);
+    addRequirements(turret, pinpoint);
   }
 
   @Override
   public void initialize() {
-    tracking = false;
-    paused = false;
-    turret.stop();
-    centerWasPressed = centerButton.getAsBoolean();
-    aimWasPressed = aimButton.getAsBoolean();
-    pauseWasPressed = pauseButton.getAsBoolean();
+    lastSample = Double.NaN;
+    stopAiming("Esperando pose de Pinpoint");
   }
 
   @Override
   public void execute() {
-    boolean center = centerButton.getAsBoolean();
-    boolean aim = aimButton.getAsBoolean();
-    boolean pause = pauseButton.getAsBoolean();
-    boolean centerPressed = center && !centerWasPressed;
-    boolean aimPressed = aim && !aimWasPressed;
-    if (pause && !pauseWasPressed) {
-      paused = !paused;
-      turret.stop();
-      status = paused ? "Pausa: freno de torreta activo"
-          : tracking ? "Reanudando seguimiento" : "Seguimiento apagado";
-    }
-    centerWasPressed = center;
-    aimWasPressed = aim;
-    pauseWasPressed = pause;
-
+    long started = System.nanoTime();
+    sideChanged = false;
+    sample = null;
+    solution = null;
+    angle = Double.NaN;
+    pinpointMs = Double.NaN;
     try {
-      if (paused) {
-        poseX = Double.NaN;
-        poseY = Double.NaN;
-        poseHeading = Double.NaN;
-        return;
-      }
-      Pose2D pose = odometry.readPose();
-      poseX = pose == null ? Double.NaN : pose.getX(DistanceUnit.INCH);
-      poseY = pose == null ? Double.NaN : pose.getY(DistanceUnit.INCH);
-      poseHeading = pose == null ? Double.NaN : pose.getHeading(AngleUnit.DEGREES);
-      if (centerPressed && !tracking) {
-        status = turret.confirmCenter() ? "Centro confirmado" : "Configuracion de torreta invalida";
-      }
-      if (aimPressed) {
-        if (tracking) {
-          stopTracking("Seguimiento apagado");
-        } else if (pose != null && turret.isCalibrated()) {
-          tracking = true;
-        } else {
-          status = "Requiere Pinpoint listo y centro confirmado";
-        }
-      }
-      if (tracking) {
-        if (pose == null || !turret.isCalibrated()) {
-          stopTracking("Pose o calibracion invalida");
-        } else {
-          boolean right = TurretAimGeometry.rightSide(poseX, poseY, OdometryAimConfig.splitOnX,
-              OdometryAimConfig.splitCoordinateInches, OdometryAimConfig.rightOnGreaterSide);
-          double tx = red ? (right ? OdometryAimConfig.redRightX : OdometryAimConfig.redLeftX)
-              : (right ? OdometryAimConfig.blueRightX : OdometryAimConfig.blueLeftX);
-          double ty = red ? (right ? OdometryAimConfig.redRightY : OdometryAimConfig.redLeftY)
-              : (right ? OdometryAimConfig.blueRightY : OdometryAimConfig.blueLeftY);
-          double target = TurretAimGeometry.targetDegrees(poseX, poseY, poseHeading,
-              OdometryAimConfig.turretForwardInches, OdometryAimConfig.turretLeftInches,
-              OdometryAimConfig.turretZeroDegrees, tx, ty);
-          if (!turret.setTargetDegrees(target)) {
-            stopTracking("Objetivo fuera de alcance o invalido");
-          } else {
-            turret.update();
-            status = right ? "Objetivo derecho" : "Objetivo izquierdo";
-          }
-        }
-      }
-    } catch (RuntimeException e) {
-      stopTracking("Error de lectura de odometria o torreta");
+      updateAim();
+    } catch (RuntimeException unavailable) {
+      stopAiming("Error de Pinpoint o torreta");
+    } finally {
+      double elapsedMs = (System.nanoTime() - started) * 1e-6;
+      aimMs = Double.isFinite(pinpointMs) ? elapsedMs - pinpointMs : elapsedMs;
     }
   }
 
-  private void stopTracking(String reason) {
-    tracking = false;
+  private void updateAim() {
+    long started = System.nanoTime();
+    sample = pinpoint.readSample();
+    pinpointMs = (System.nanoTime() - started) * 1e-6;
+    double now = clock.getAsDouble();
+    double gap = now - lastSample;
+    lastSample = now;
+    if (sample == null || gap > maxGap || gap < 0 || pinpointMs > maxGap * 1000) {
+      stopAiming("Pose de Pinpoint invalida o vencida");
+      return;
+    }
+    if (!validConfig() || !turret.sampleAngle()) {
+      stopAiming("Revisar cero, tiempos y configuracion de apuntado");
+      return;
+    }
+    angle = turret.getCurrentDegrees();
+    sideChanged = aim.selectSide(sample.y);
+    if (sideChanged) alignedSince = Double.NaN;
+    if (aim.side() == null) {
+      stopAiming("Fuera de lado definido: cruzar el margen");
+      return;
+    }
+    if (Math.hypot(sample.vx, sample.vy) > maxSpeed || Math.abs(sample.turnRate) > maxTurn) {
+      stopAiming("Chasis fuera del rango de velocidad");
+      return;
+    }
+    solution = aim.solve(sample.x, sample.y, sample.heading + zero, sample.vx, sample.vy, leadSec);
+    if (solution == null || !turret.setTargetDegrees(solution.angle)) {
+      stopAiming("Objetivo fuera del recorrido de torreta");
+      return;
+    }
+    if (turret.update()) {
+      if (Double.isNaN(alignedSince)) alignedSince = now;
+    } else {
+      alignedSince = Double.NaN;
+    }
+    ready = now - alignedSince >= stableSec;
+    status = ready ? "Alineada" : "Alineando";
+  }
+
+  private boolean validConfig() {
+    return aim.validConfig() && Double.isFinite(zero) && Double.isFinite(leadSec)
+        && Double.isFinite(maxSpeed) && maxSpeed > 0 && Double.isFinite(maxTurn) && maxTurn > 0
+        && Double.isFinite(stableSec) && stableSec > 0 && Double.isFinite(maxGap) && maxGap > 0;
+  }
+
+  private void stopAiming(String reason) {
+    ready = false;
+    alignedSince = Double.NaN;
     status = reason;
     turret.stop();
   }
-  public String getStatus() {
-    return status;
-  }
-  public double getPoseX() {
-    return poseX;
-  }
-  public double getPoseY() {
-    return poseY;
-  }
-  public double getPoseHeading() {
-    return poseHeading;
-  }
+
+  public boolean ready() { return ready; }
+  public boolean sideChanged() { return sideChanged; }
+  public Side side() { return aim.side(); }
+  public String status() { return status; }
+  public Sample sample() { return sample; }
+  public Solution solution() { return solution; }
+  public double angle() { return angle; }
+  public double pinpointMs() { return pinpointMs; }
+  public double aimMs() { return aimMs; }
+
   @Override
   public void end(boolean interrupted) {
-    tracking = false;
-    turret.stop();
+    sideChanged = false;
+    stopAiming("Torreta detenida");
   }
 }

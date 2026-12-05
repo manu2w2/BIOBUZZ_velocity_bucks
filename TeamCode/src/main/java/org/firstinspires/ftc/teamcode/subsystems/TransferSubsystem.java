@@ -18,8 +18,8 @@ public class TransferSubsystem extends SubsystemBase {
     transferMotor.setZeroPowerBehavior(Motor.ZeroPowerBehavior.BRAKE);
   }
 
-  public void feed() {
-    setPower(RobotConstants.TRANSFER_FORWARD_SIGN * RobotConstants.TRANSFER_FEED_POWER);
+  public void feed(double power) {
+    setPower(RobotConstants.TRANSFER_FORWARD_SIGN * power);
   }
 
   public void collect() {

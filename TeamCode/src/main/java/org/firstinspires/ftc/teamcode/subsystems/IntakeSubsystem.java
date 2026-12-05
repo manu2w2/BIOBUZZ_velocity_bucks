@@ -26,8 +26,8 @@ public class IntakeSubsystem extends SubsystemBase {
     intakeMotor.set(-RobotConstants.INTAKE_FORWARD_SIGN * RobotConstants.INTAKE_POWER);
   }
 
-  public void feed() {
-    intakeMotor.set(RobotConstants.INTAKE_FORWARD_SIGN * RobotConstants.INTAKE_FEED_POWER);
+  public void feed(double power) {
+    intakeMotor.set(RobotConstants.INTAKE_FORWARD_SIGN * power);
   }
 
   public void stop() {

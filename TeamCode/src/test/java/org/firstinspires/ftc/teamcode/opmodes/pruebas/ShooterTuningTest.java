@@ -18,8 +18,8 @@ import org.mockito.MockedConstruction;
 
 public class ShooterTuningTest {
   private static final double CHARACTERIZATION_TICKS_PER_SECOND_PER_VOLT = 100;
-  private final double originalS = ShooterConfig.kSVolts;
-  private final double originalV = ShooterConfig.kVVoltsPerTickPerSecond;
+  private final double originalS = ShooterConfig.kS;
+  private final double originalV = ShooterConfig.kV;
   private final int originalMode = ShooterConfig.testMode;
   private final double originalBand = ShooterConfig.settlingBandPercent;
   private MockedConstruction<ShooterSubsystem> hardware;
@@ -46,8 +46,8 @@ public class ShooterTuningTest {
   @After public void tearDown() {
     ShooterConfig.testMode = originalMode;
     ShooterConfig.settlingBandPercent = originalBand;
-    ShooterConfig.kSVolts = originalS;
-    ShooterConfig.kVVoltsPerTickPerSecond = originalV;
+    ShooterConfig.kS = originalS;
+    ShooterConfig.kV = originalV;
     panels.close();
     hardware.close();
   }
@@ -84,7 +84,7 @@ public class ShooterTuningTest {
     ShooterConfig.testMode = 1;
     loop(7, false, false);
     loop(8, false, true);
-    assertEquals(originalV, ShooterConfig.kVVoltsPerTickPerSecond, 0);
+    assertEquals(originalV, ShooterConfig.kV, 0);
     verify(panel, never()).addData("Estado", "kS y kV aplicados");
   }
 
@@ -94,21 +94,21 @@ public class ShooterTuningTest {
     loop(7, false, false);
     when(shooter.getVelocityTicksPerSecond()).thenReturn(7.0 / 3);
     loop(8, false, true);
-    assertEquals(originalV, ShooterConfig.kVVoltsPerTickPerSecond, 0);
+    assertEquals(originalV, ShooterConfig.kV, 0);
     when(shooter.getVelocityTicksPerSecond()).thenReturn(0.0);
     when(shooter.validReading()).thenReturn(false);
     loop(9, false, false);
     loop(10, false, true);
-    assertEquals(originalV, ShooterConfig.kVVoltsPerTickPerSecond, 0);
+    assertEquals(originalV, ShooterConfig.kV, 0);
     when(shooter.validReading()).thenReturn(true);
     loop(11, false, false);
     loop(12, false, true);
-    assertEquals(1.0 / CHARACTERIZATION_TICKS_PER_SECOND_PER_VOLT, ShooterConfig.kVVoltsPerTickPerSecond, 1e-9);
+    assertEquals(1.0 / CHARACTERIZATION_TICKS_PER_SECOND_PER_VOLT, ShooterConfig.kV, 1e-9);
     verify(panel).addData("Estado", "kS y kV aplicados");
-    ShooterConfig.kVVoltsPerTickPerSecond = originalV;
+    ShooterConfig.kV = originalV;
     loop(13, false, false);
     loop(14, false, true);
-    assertEquals(originalV, ShooterConfig.kVVoltsPerTickPerSecond, 0);
+    assertEquals(originalV, ShooterConfig.kV, 0);
   }
 
   @Test public void restartingCharacterizationDiscardsItsOlderResult() {
@@ -118,7 +118,7 @@ public class ShooterTuningTest {
     loop(7, true, false);
     loop(8, false, false);
     loop(9, false, true);
-    assertEquals(originalV, ShooterConfig.kVVoltsPerTickPerSecond, 0);
+    assertEquals(originalV, ShooterConfig.kV, 0);
     verify(panel, never()).addData("Estado", "kS y kV aplicados");
   }
 

@@ -1,0 +1,35 @@
+package org.firstinspires.ftc.teamcode.subsystems;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.doubleThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.seattlesolvers.solverslib.hardware.motors.MotorEx;
+import org.junit.Test;
+import org.mockito.MockedConstruction;
+
+public class TurretSubsystemTest {
+  @Test public void storesTheCurrentEncoderCountAsZeroWithoutDrivingTheMotor() {
+    DcMotor hardware = mock(DcMotor.class);
+    try (MockedConstruction<MotorEx> motors = mockConstruction(MotorEx.class,
+        (motor, context) -> motor.motor = hardware)) {
+      TurretSubsystem turret = new TurretSubsystem(mock(HardwareMap.class));
+      MotorEx motor = motors.constructed().get(0);
+      when(motor.getCurrentPosition()).thenReturn(318);
+      assertTrue(turret.confirmCenter());
+      assertTrue(turret.sampleAngle());
+      assertEquals(0, turret.getCurrentDegrees(), 0);
+      when(motor.getCurrentPosition()).thenReturn(319);
+      assertTrue(turret.sampleAngle());
+      assertTrue(turret.getCurrentDegrees() > 0);
+      verify(motor, never()).set(doubleThat(power -> power != 0));
+    }
+  }
+}

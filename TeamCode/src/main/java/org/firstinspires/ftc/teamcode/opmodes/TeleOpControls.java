@@ -43,10 +43,6 @@ final class TeleOpControls {
     return driver.getButton(Button.B);
   }
 
-  boolean toggleTurretPausePressed() {
-    return driver.getButton(Button.A);
-  }
-
   void start() {
     fireTriggerArmed = !fireTriggerHeld();
     fireRequested = false;

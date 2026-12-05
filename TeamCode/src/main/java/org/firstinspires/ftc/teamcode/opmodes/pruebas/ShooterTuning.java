@@ -66,8 +66,8 @@ public class ShooterTuning extends OpMode {
       if (a && !previousA && !x && selectedMode == 1 && fitPending
           && shooter.validReading()
           && Math.abs(shooter.getVelocityTicksPerSecond()) < REST_SPEED_TICKS_PER_SECOND) {
-        ShooterConfig.kSVolts = fit.kS;
-        ShooterConfig.kVVoltsPerTickPerSecond = fit.kV;
+        ShooterConfig.kS = fit.kS;
+        ShooterConfig.kV = fit.kV;
         fitPending = false;
         status = "kS y kV aplicados";
       }
@@ -138,10 +138,10 @@ public class ShooterTuning extends OpMode {
       previousCenter = completedCenter;
       previousBand = completedBand;
       index = 0;
-      runS = ShooterConfig.kSVolts;
-      runV = ShooterConfig.kVVoltsPerTickPerSecond;
-      runP = ShooterConfig.kPVoltsPerTickPerSecond;
-      runD = ShooterConfig.kDVoltsPerTickPerSecondSquared;
+      runS = ShooterConfig.kS;
+      runV = ShooterConfig.kV;
+      runP = ShooterConfig.kP;
+      runD = ShooterConfig.kD;
       summary = gainLabel() + String.format(Locale.ROOT, " Hub inicial %.2f V", shooter.batteryVolts());
       advice = "Mide primero con las ganancias actuales; compara un cambio por ensayo";
       startStep(now);
@@ -186,8 +186,8 @@ public class ShooterTuning extends OpMode {
   }
 
   private void runStep(double now) {
-    if (runS != ShooterConfig.kSVolts || runV != ShooterConfig.kVVoltsPerTickPerSecond
-        || runP != ShooterConfig.kPVoltsPerTickPerSecond || runD != ShooterConfig.kDVoltsPerTickPerSecondSquared) {
+    if (runS != ShooterConfig.kS || runV != ShooterConfig.kV
+        || runP != ShooterConfig.kP || runD != ShooterConfig.kD) {
       finish("Ganancias cambiadas; suelta X para repetir");
       return;
     }
@@ -197,7 +197,7 @@ public class ShooterTuning extends OpMode {
       return;
     }
     double velocity = shooter.getVelocityTicksPerSecond(), error = step.target - velocity;
-    double d = shooter.controller().derivativeVolts;
+    double d = shooter.controller().dVolts;
     if (Math.abs(error) > step.target * band / 100) {
       if (error * previousError < 0) crossings++;
       previousError = error;
@@ -249,8 +249,8 @@ public class ShooterTuning extends OpMode {
 
   private String gainLabel() {
     return String.format(Locale.ROOT, "kS %.4g V, kV %.5g y P %.5g V/(tick/s), D %.5g V/(tick/s²)",
-        ShooterConfig.kSVolts, ShooterConfig.kVVoltsPerTickPerSecond,
-        ShooterConfig.kPVoltsPerTickPerSecond, ShooterConfig.kDVoltsPerTickPerSecondSquared);
+        ShooterConfig.kS, ShooterConfig.kV,
+        ShooterConfig.kP, ShooterConfig.kD);
   }
 
   @Override public void stop() {
