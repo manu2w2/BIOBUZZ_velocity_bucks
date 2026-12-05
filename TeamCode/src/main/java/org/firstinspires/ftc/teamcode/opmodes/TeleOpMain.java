@@ -6,17 +6,17 @@ import com.seattlesolvers.solverslib.command.CommandScheduler;
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.commands.DriveCommand;
 import org.firstinspires.ftc.teamcode.commands.IntakeCommand;
+import org.firstinspires.ftc.teamcode.commands.LimelightAimCommand;
 import org.firstinspires.ftc.teamcode.commands.ShooterCommand;
 import org.firstinspires.ftc.teamcode.commands.TopeCommand;
-import org.firstinspires.ftc.teamcode.commands.TurretAimCommand;
-import org.firstinspires.ftc.teamcode.constants.OdometryAimConfig;
 import org.firstinspires.ftc.teamcode.constants.PollenServoConfig;
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 import org.firstinspires.ftc.teamcode.constants.ShooterConfig;
 import org.firstinspires.ftc.teamcode.control.ShooterRecovery;
 import org.firstinspires.ftc.teamcode.subsystems.DriveSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem;
-import org.firstinspires.ftc.teamcode.subsystems.PinpointSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.LimelightCellVision;
+import org.firstinspires.ftc.teamcode.subsystems.LimelightCellVision.Observation;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;
@@ -40,9 +40,9 @@ public abstract class TeleOpMain extends CommandOpMode {
   private TwoPositionServoSubsystem topeSubsystem;
   private TwoPositionServoSubsystem pollenServo;
   private TurretSubsystem turretSubsystem;
-  private PinpointSubsystem pinpointSubsystem;
-  private TurretAimCommand turretCommand;
-  private String turretStatus = "Configurar odometria y objetivos; reiniciar OpMode";
+  private LimelightCellVision vision;
+  private LimelightAimCommand turretCommand;
+  private String turretStatus = "Revisar motor de torreta";
   private boolean pollenServoLowered;
 
   protected abstract boolean isRedAlliance();
@@ -52,7 +52,7 @@ public abstract class TeleOpMain extends CommandOpMode {
     reset();
     controls = new TeleOpControls(gamepad1, gamepad2);
     initializeSubsystems();
-    initializeTurretAndPinpoint();
+    initializeTurretAndLimelight();
     configureCommands();
     telemetry.addData("Alianza", isRedAlliance() ? "Roja" : "Azul");
     showInitializationStatus();
@@ -70,33 +70,35 @@ public abstract class TeleOpMain extends CommandOpMode {
         PollenServoConfig.upPosition, PollenServoConfig.downPosition);
   }
 
-  private void initializeTurretAndPinpoint() {
+  private void initializeTurretAndLimelight() {
     try {
       turretSubsystem = new TurretSubsystem(hardwareMap);
-      if (!OdometryAimConfig.valid()) return;
-
-      pinpointSubsystem = new PinpointSubsystem(hardwareMap);
-      turretCommand = new TurretAimCommand(turretSubsystem, pinpointSubsystem,
-          controls::confirmTurretCenterPressed,
-          controls::toggleTrackingPressed, controls::toggleTurretPausePressed, isRedAlliance());
-      turretSubsystem.setDefaultCommand(turretCommand);
-      turretStatus = "Mantener robot quieto; confirmar centro con Y";
-    } catch (RuntimeException e) {
-      if (turretSubsystem != null) turretSubsystem.stop();
-      turretStatus = "No se pudo inicializar torreta/Pinpoint: revisar hardware";
+    } catch (RuntimeException unavailableTurret) {
+      return;
     }
+    try {
+      vision = new LimelightCellVision(hardwareMap, isRedAlliance());
+      vision.start();
+    } catch (RuntimeException unavailableCamera) {
+      turretStatus = "Revisar Limelight y pipeline AprilTag";
+      if (vision != null) {
+        try {
+          vision.stop();
+        } catch (RuntimeException ignored) {
+          // The drive controls remain available if the camera failed to start.
+        }
+        vision = null;
+      }
+      return;
+    }
+    turretCommand = new LimelightAimCommand(turretSubsystem, vision,
+        controls::confirmTurretCenterPressed, controls::toggleTurretPausePressed);
+    turretSubsystem.setDefaultCommand(turretCommand);
+    turretStatus = "Confirmar centro con Y del mando 2 despues de START";
   }
 
   @Override
   public void initialize_loop() {
-    if (pinpointSubsystem != null) {
-      try {
-        telemetry.addData("Pinpoint", pinpointSubsystem.readPose() == null
-            ? "Calibrando: mantener robot inmovil" : "Pose inicial lista");
-      } catch (RuntimeException e) {
-        telemetry.addData("Pinpoint", "Error de lectura; seguimiento deshabilitado");
-      }
-    }
     showInitializationStatus();
   }
 
@@ -116,7 +118,6 @@ public abstract class TeleOpMain extends CommandOpMode {
     if (ShooterConfig.recordTrace) {
       shooterTrace.start(AppUtil.ROBOT_DATA_DIR, System.nanoTime() * 1e-9);
     }
-    if (pinpointSubsystem != null) pinpointSubsystem.finishInitialization();
   }
 
   private void configureCommands() {
@@ -175,9 +176,9 @@ public abstract class TeleOpMain extends CommandOpMode {
   private void showRunningStatus() {
     telemetry.addData("Alianza", isRedAlliance() ? "Roja" : "Azul");
     telemetry.addData("Torreta", turretCommand == null ? turretStatus : turretCommand.getStatus());
-    if (turretCommand != null) {
-      telemetry.addData("Pinpoint X / Y / rumbo", "%.1f / %.1f pulg / %.1f grados",
-          turretCommand.getPoseX(), turretCommand.getPoseY(), turretCommand.getPoseHeading());
+    Observation target = turretCommand == null ? null : turretCommand.getTarget();
+    if (target != null) {
+      telemetry.addData("CELL / tx", "%d / %.1f grados", target.firstTagId, target.txDegrees);
     }
     if (turretSubsystem != null) {
       telemetry.addData("Torreta actual / objetivo", "%.1f / %.1f grados",
@@ -210,6 +211,7 @@ public abstract class TeleOpMain extends CommandOpMode {
         turretSubsystem == null ? null : turretSubsystem::stop,
         intakeSubsystem == null ? null : intakeSubsystem::stop,
         driveSubsystem == null ? null : driveSubsystem::stop,
+        vision == null ? null : vision::stop,
         shooterTrace::stop);
   }
 

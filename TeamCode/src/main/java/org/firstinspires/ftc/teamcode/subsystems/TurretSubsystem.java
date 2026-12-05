@@ -64,13 +64,21 @@ public class TurretSubsystem extends SubsystemBase {
     return true;
   }
 
+  public boolean setRelativeTargetDegrees(double delta) {
+    if (!isCalibrationValid()) {
+      stop();
+      return false;
+    }
+    return setTargetDegrees(readEncoderDegrees() + delta);
+  }
+
   /** Run regularly only while a command owns this subsystem. */
   public void update() {
     if (!isCalibrationValid() || !validControl() || !hasTarget) {
       stop();
       return;
     }
-    currentDegrees = (motor.getCurrentPosition() - (double) centerTicks) * 360.0 / ticksPerTurn;
+    currentDegrees = readEncoderDegrees();
     controller.setP(TurretConfig.positionKp);
     controller.setSetPoint(targetDegrees);
     output = controller.calculate(currentDegrees);
@@ -99,6 +107,10 @@ public class TurretSubsystem extends SubsystemBase {
   }
   public double getOutput() {
     return output;
+  }
+
+  private double readEncoderDegrees() {
+    return (motor.getCurrentPosition() - (double) centerTicks) * 360.0 / ticksPerTurn;
   }
 
   private boolean isCalibrationValid() {

@@ -79,8 +79,4 @@ final class TeleOpControls {
   boolean confirmTurretCenterPressed() {
     return operator.getButton(Button.Y);
   }
-
-  boolean toggleTrackingPressed() {
-    return operator.getButton(Button.RIGHT_BUMPER);
-  }
 }
