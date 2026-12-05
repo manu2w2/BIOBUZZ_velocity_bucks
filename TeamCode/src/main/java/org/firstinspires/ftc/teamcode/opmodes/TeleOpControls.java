@@ -9,16 +9,14 @@ final class TeleOpControls {
 
   private final Gamepad driverGamepad;
   private final GamepadEx driver;
-  private final GamepadEx operator;
 
   private boolean fireTriggerArmed;
   private boolean fireRequested;
   private boolean pollenToggleWasHeld;
 
-  TeleOpControls(Gamepad gamepad1, Gamepad gamepad2) {
+  TeleOpControls(Gamepad gamepad1) {
     driverGamepad = gamepad1;
     driver = new GamepadEx(gamepad1);
-    operator = new GamepadEx(gamepad2);
   }
 
   double strafe() {
@@ -74,9 +72,5 @@ final class TeleOpControls {
 
   private boolean fireTriggerHeld() {
     return driverGamepad.left_trigger >= FIRE_TRIGGER_THRESHOLD;
-  }
-
-  boolean confirmTurretCenterPressed() {
-    return operator.getButton(Button.Y);
   }
 }

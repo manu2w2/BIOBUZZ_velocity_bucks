@@ -7,7 +7,6 @@ import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes.FiducialResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import java.util.Arrays;
-import java.util.concurrent.atomic.AtomicBoolean;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
@@ -46,28 +45,23 @@ public class LimelightCellVisionTest {
     assertNull(new LimelightCellVision(camera, true).read(0));
   }
 
-  @Test public void tracksAutomaticallyAfterFreshCenterPressAndBrakesOnLoss() {
+  @Test public void tracksWithTheCenterCapturedAtInitAndBrakesOnLoss() {
     show(tag(30, 8, 0));
     TurretSubsystem turret = mock(TurretSubsystem.class);
-    when(turret.confirmCenter()).thenReturn(true);
     when(turret.setRelativeTargetDegrees(-8)).thenReturn(true);
-    AtomicBoolean center = new AtomicBoolean(true);
     LimelightAimCommand command = new LimelightAimCommand(turret,
-        new LimelightCellVision(camera, true), center::get, () -> false);
+        new LimelightCellVision(camera, true), () -> false);
     command.initialize();
     command.execute();
     verify(turret, never()).confirmCenter();
     verify(turret, never()).update();
 
-    center.set(false);
+    when(turret.isCalibrated()).thenReturn(true);
     command.execute();
-    center.set(true);
-    command.execute();
-    verify(turret).confirmCenter();
+    verify(turret, never()).confirmCenter();
     verify(turret).setRelativeTargetDegrees(-8);
     verify(turret).update();
 
-    when(turret.isCalibrated()).thenReturn(true);
     command.execute();
     verify(turret, times(1)).setRelativeTargetDegrees(-8);
     clearInvocations(turret);

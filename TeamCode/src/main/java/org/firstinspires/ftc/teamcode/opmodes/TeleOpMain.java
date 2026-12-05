@@ -50,7 +50,7 @@ public abstract class TeleOpMain extends CommandOpMode {
   @Override
   public void initialize() {
     reset();
-    controls = new TeleOpControls(gamepad1, gamepad2);
+    controls = new TeleOpControls(gamepad1);
     initializeSubsystems();
     initializeTurretAndLimelight();
     configureCommands();
@@ -73,6 +73,10 @@ public abstract class TeleOpMain extends CommandOpMode {
   private void initializeTurretAndLimelight() {
     try {
       turretSubsystem = new TurretSubsystem(hardwareMap);
+      if (!turretSubsystem.confirmCenter()) {
+        turretStatus = "Configuracion de torreta invalida. Reiniciar INIT";
+        return;
+      }
     } catch (RuntimeException unavailableTurret) {
       return;
     }
@@ -91,10 +95,9 @@ public abstract class TeleOpMain extends CommandOpMode {
       }
       return;
     }
-    turretCommand = new LimelightAimCommand(turretSubsystem, vision,
-        controls::confirmTurretCenterPressed, controls::toggleTurretPausePressed);
+    turretCommand = new LimelightAimCommand(turretSubsystem, vision, controls::toggleTurretPausePressed);
     turretSubsystem.setDefaultCommand(turretCommand);
-    turretStatus = "Confirmar centro con Y del mando 2 despues de START";
+    turretStatus = "Cero registrado hacia el intake. Esperando START";
   }
 
   @Override
