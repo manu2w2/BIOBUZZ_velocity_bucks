@@ -37,4 +37,9 @@ public class RobotConstants {
   public static final double SHOOTER_DERIVATIVE_FILTER_SECONDS = 0.10;
   public static final double SHOOTER_MAX_POWER = 1.0;
   public static final double SHOOTER_REVERSE_POWER = 0.5;
+
+  // Turret and aiming sensors
+  public static final String TURRET_MOTOR = "turretMotor";
+  public static final String LIMELIGHT_CAMERA = "limelight";
+  public static final String PINPOINT_ODOMETRY = "pinpoint";
 }

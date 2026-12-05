@@ -4,7 +4,7 @@ import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
-import org.firstinspires.ftc.teamcode.constants.ShooterConfig;
+import org.firstinspires.ftc.teamcode.constants.PanelsConfig.ShooterConfig;
 import org.firstinspires.ftc.teamcode.control.ShooterVelocityController;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 

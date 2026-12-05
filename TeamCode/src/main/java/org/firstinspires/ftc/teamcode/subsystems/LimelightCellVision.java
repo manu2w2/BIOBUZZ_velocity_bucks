@@ -7,7 +7,8 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import java.util.List;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
-import org.firstinspires.ftc.teamcode.constants.CellVisionConfig;
+import org.firstinspires.ftc.teamcode.constants.PanelsConfig.CellVisionConfig;
+import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 
 public final class LimelightCellVision {
   private static final long MAX_FRAME_AGE_MS = 150;
@@ -33,7 +34,7 @@ public final class LimelightCellVision {
   private Observation observation;
 
   public LimelightCellVision(HardwareMap hardwareMap, boolean redAlliance) {
-    this(hardwareMap.get(Limelight3A.class, CellVisionConfig.cameraName), redAlliance);
+    this(hardwareMap.get(Limelight3A.class, RobotConstants.LIMELIGHT_CAMERA), redAlliance);
   }
 
   LimelightCellVision(Limelight3A camera, boolean redAlliance) {

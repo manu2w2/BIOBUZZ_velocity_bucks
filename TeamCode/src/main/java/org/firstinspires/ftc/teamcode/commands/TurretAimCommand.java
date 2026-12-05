@@ -5,7 +5,7 @@ import java.util.function.BooleanSupplier;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
-import org.firstinspires.ftc.teamcode.constants.OdometryAimConfig;
+import org.firstinspires.ftc.teamcode.constants.PanelsConfig.OdometryAimConfig;
 import org.firstinspires.ftc.teamcode.control.TurretAimGeometry;
 import org.firstinspires.ftc.teamcode.subsystems.PinpointSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;

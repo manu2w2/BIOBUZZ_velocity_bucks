@@ -2,8 +2,8 @@ package org.firstinspires.ftc.teamcode.commands;
 
 import com.seattlesolvers.solverslib.command.CommandBase;
 import java.util.function.BooleanSupplier;
+import org.firstinspires.ftc.teamcode.constants.PanelsConfig.ShooterConfig;
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
-import org.firstinspires.ftc.teamcode.constants.ShooterConfig;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 
 public class ShooterCommand extends CommandBase {

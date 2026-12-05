@@ -6,7 +6,8 @@ import com.seattlesolvers.solverslib.command.SubsystemBase;
 import com.seattlesolvers.solverslib.controller.PController;
 import com.seattlesolvers.solverslib.hardware.motors.Motor;
 import com.seattlesolvers.solverslib.hardware.motors.MotorEx;
-import org.firstinspires.ftc.teamcode.constants.TurretConfig;
+import org.firstinspires.ftc.teamcode.constants.PanelsConfig.TurretConfig;
+import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 
 /** Relative encoder position is valid only after the operator confirms physical center. */
 public class TurretSubsystem extends SubsystemBase {
@@ -22,11 +23,9 @@ public class TurretSubsystem extends SubsystemBase {
   private double currentDegrees;
   private double output;
   private boolean inverted;
-  private String motorName;
 
   public TurretSubsystem(HardwareMap hardwareMap) {
-    motorName = TurretConfig.motorName;
-    motor = new MotorEx(hardwareMap, motorName);
+    motor = new MotorEx(hardwareMap, RobotConstants.TURRET_MOTOR);
     motor.motor.setPower(0);
     motor.setInverted(TurretConfig.inverted);
     motor.motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
@@ -38,7 +37,7 @@ public class TurretSubsystem extends SubsystemBase {
   public boolean confirmCenter() {
     stop();
     double ticks = configuredTicksPerTurn();
-    if (!validGeometry(ticks) || !motorName.equals(TurretConfig.motorName)) {
+    if (!validGeometry(ticks)) {
       return false;
     }
     motor.setInverted(TurretConfig.inverted);
@@ -117,7 +116,7 @@ public class TurretSubsystem extends SubsystemBase {
     double configuredTicks = configuredTicksPerTurn();
     if (calibrated && (!validGeometry(configuredTicks) || configuredTicks != ticksPerTurn
         || minAngle != TurretConfig.minAngleDegrees || maxAngle != TurretConfig.maxAngleDegrees
-        || inverted != TurretConfig.inverted || !motorName.equals(TurretConfig.motorName))) {
+        || inverted != TurretConfig.inverted)) {
       calibrated = false;
     }
     return calibrated;

@@ -1,7 +1,7 @@
 package org.firstinspires.ftc.teamcode.control;
 
+import org.firstinspires.ftc.teamcode.constants.PanelsConfig.ShooterConfig;
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
-import org.firstinspires.ftc.teamcode.constants.ShooterConfig;
 
 public class ShooterVelocityController {
   private double previous = Double.NaN;

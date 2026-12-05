@@ -6,7 +6,8 @@ import com.seattlesolvers.solverslib.command.SubsystemBase;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
-import org.firstinspires.ftc.teamcode.constants.OdometryAimConfig;
+import org.firstinspires.ftc.teamcode.constants.PanelsConfig.OdometryAimConfig;
+import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 
 public class PinpointSubsystem extends SubsystemBase {
   private final GoBildaPinpointDriver pinpoint;
@@ -19,7 +20,7 @@ public class PinpointSubsystem extends SubsystemBase {
       throw new IllegalStateException("Odometry not configured");
     }
     configurationSignature = OdometryAimConfig.signature();
-    pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, OdometryAimConfig.pinpointName);
+    pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, RobotConstants.PINPOINT_ODOMETRY);
     pinpoint.setOffsets(OdometryAimConfig.xPodOffsetMm, OdometryAimConfig.yPodOffsetMm, DistanceUnit.MM);
     pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
     pinpoint.setEncoderDirections(

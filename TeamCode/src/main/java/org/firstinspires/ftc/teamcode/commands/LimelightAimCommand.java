@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.commands;
 
 import com.seattlesolvers.solverslib.command.CommandBase;
 import java.util.function.BooleanSupplier;
-import org.firstinspires.ftc.teamcode.constants.CellVisionConfig;
+import org.firstinspires.ftc.teamcode.constants.PanelsConfig.CellVisionConfig;
 import org.firstinspires.ftc.teamcode.subsystems.LimelightCellVision;
 import org.firstinspires.ftc.teamcode.subsystems.LimelightCellVision.Observation;
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;

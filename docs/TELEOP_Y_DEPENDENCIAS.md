@@ -9,7 +9,7 @@ Controles revisados el 26 de noviembre de 2026. Orden de desarrollo: chasis y pa
 | Botón, eje o mando de los TeleOp Rojo y Azul | `opmodes/TeleOpControls.java` |
 | Prioridad entre alimentar, invertir y recoger | `commands/IntakeCommand.java` |
 | Dirección, modo o escritura de un actuador | Clase del mecanismo en `subsystems` |
-| Nombre de hardware, potencia o calibración | `constants/RobotConstants.java`, `TurretConfig.java` y `OdometryAimConfig.java` |
+| Nombre de hardware, potencia o calibración | `constants/RobotConstants.java` y `constants/PanelsConfig.java` |
 | Fórmula de velocidad o geometría de apuntado | `control` |
 | Prueba seleccionable en la Driver Station | `opmodes/pruebas/ServoTest.java` y `ShooterFreeSpeedTest.java` |
 
@@ -42,13 +42,13 @@ La prioridad es reversa, alimentación, recogida y parada, en ese orden. B actú
 
 El tope usa `servo1`. Medir reposo y apertura con **Prueba de Servo** y configurar `TOPE_REST_POSITION` y `TOPE_ACTIVE_POSITION`. El TeleOp omite las órdenes al servo hasta que ambas posiciones sean válidas y distintas.
 
-El shooter está configurado para un REV HD Hex con encoder, 28 cuentas por vuelta de la rueda y transmisión 1:1. Configurar `shooterMotor` con el tipo y reducción correctos en el Robot Controller. El objetivo inicial de ambos TeleOp es `ShooterConfig.SHOOTER_TARGET_TICKS_PER_SECOND` (1160 ticks/s). La estimación inicial de `kV` usa 1866.67 ticks/s a 12 V. El límite configurado de objetivo es 2170 ticks/s. La velocidad alcanzable debe medirse en el robot. La rueda sigue girando por inercia al cortar potencia (`FLOAT`).
+El shooter está configurado para un REV HD Hex con encoder, 28 cuentas por vuelta de la rueda y transmisión 1:1. Configurar `shooterMotor` con el tipo y reducción correctos en el Robot Controller. El objetivo inicial de ambos TeleOp es `PanelsConfig.ShooterConfig.SHOOTER_TARGET_TICKS_PER_SECOND` (1160 ticks/s). La estimación inicial de `kV` usa 1866.67 ticks/s a 12 V. El límite configurado de objetivo es 2170 ticks/s. La velocidad alcanzable debe medirse en el robot. La rueda sigue girando por inercia al cortar potencia (`FLOAT`).
 
 El tuner y los dos TeleOp comparten FF + PD con compensación por voltaje. El objetivo, la velocidad medida y el error usan ticks/s. La telemetría también muestra las RPM estimadas de la rueda con 28 ticks por vuelta. El controlador calcula `kS + kV × objetivo + P × error − D × aceleración medida filtrada` en voltios. Divide por el voltaje del Hub y limita la salida a `SHOOTER_MAX_POWER`.
 
 La torreta usa un motor HD Hex con encoder, transmisión aproximada 22.20:1 y límites provisionales de ±90°. Antes de **INIT**, apunta físicamente la torreta hacia el frente del robot, del lado del intake. INIT registra esa posición del encoder como 0° y los límites de giro se miden desde ahí. Después de **START**, la torreta sigue automáticamente la CELL superior de la alianza seleccionada por el TeleOp. Frena si la detección desaparece, vence o resulta ambigua, y retoma al recuperar una detección válida. Los grupos oficiales son 30–33 y 34–37 en rojo, y 38–41 y 42–45 en azul. [Manual BIOBUZZ, §9.9](https://ftc-resources.firstinspires.org/ftc/game/manual-09#page=14).
 
-Montar la Limelight en la parte que gira con la torreta. Configurar `limelight` en el Robot Controller y un pipeline AprilTag 3D de la familia 36h11 con tamaño de 82.55 mm. En `CellVisionConfig`, seleccionar el pipeline antes de INIT y calibrar `upperCellImageRollDegrees`, `invertTx` y `txOffsetDegrees` en taller.
+Montar la Limelight en la parte que gira con la torreta. Configurar `limelight` en el Robot Controller y un pipeline AprilTag 3D de la familia 36h11 con tamaño de 82.55 mm. En el grupo de visión de `PanelsConfig`, seleccionar el pipeline antes de INIT y calibrar `upperCellImageRollDegrees`, `invertTx` y `txOffsetDegrees` en taller.
 
 Los tres ejemplos de Pedro y `chasis_mecanum` están deshabilitados. Este último usaba inversión izquierda y otra implementación; no debe reactivarse sin reconciliarlo y probarlo. El paquete `pedroPathing`, dependencias y AutoTune permanecen; las herramientas de ajuste pueden mover el robot y requieren configuración y pruebas específicas. El TeleOp principal no crea ni actualiza un `Follower`.
 
@@ -56,13 +56,13 @@ Los tres ejemplos de Pedro y `chasis_mecanum` están deshabilitados. Este últim
 
 Importa una vez el [preset Shooter Tuning](panels/shooter-tuning.json). En el selector de presets de Panels, pulsa **Import**, pega el contenido completo del JSON en **JSON Preset** y pulsa **Create**. Panels agrega el preset a los existentes, lo selecciona y recuerda el diseño al volver a abrir la misma dirección en ese perfil del navegador.
 
-El preset coloca dos widgets **Graph** a la izquierda, **Configurables** arriba a la derecha y **Telemetry** debajo. En Configurables, busca `ShooterConfig`. Cuando empiece a llegar la telemetría, selecciona `Objetivo_ticks_s` y `Rueda_ticks_s` en la gráfica superior. En la inferior, selecciona `FF_V`, `P_V`, `D_V` y `Aplicados_V`. En la versión instalada de Panels, Graph conserva la selección de series mientras el widget está abierto. Vuelve a marcarlas después de recargar.
+El preset coloca dos widgets **Graph** a la izquierda, **Configurables** arriba a la derecha y **Telemetry** debajo. En Configurables, busca el grupo del shooter en `PanelsConfig`. Cuando empiece a llegar la telemetría, selecciona `Objetivo_ticks_s` y `Rueda_ticks_s` en la gráfica superior. En la inferior, selecciona `FF_V`, `P_V`, `D_V` y `Aplicados_V`. En la versión instalada de Panels, Graph conserva la selección de series mientras el widget está abierto. Vuelve a marcarlas después de recargar.
 
-En **TeleOp Rojo** y **TeleOp Azul**, aplica `ShooterConfig.SHOOTER_TARGET_TICKS_PER_SECOND` desde **Configurables**. El shooter activo toma el nuevo objetivo en el siguiente ciclo y Panels lo muestra en `Objetivo_ticks_s`. `Rueda_ticks_s` muestra la velocidad medida. Se aceptan valores mayores que 0 y de hasta 2170 ticks/s. Si el valor es inválido mientras gira, se conserva el último objetivo válido.
+En **TeleOp Rojo** y **TeleOp Azul**, aplica `PanelsConfig.ShooterConfig.SHOOTER_TARGET_TICKS_PER_SECOND` desde **Configurables**. El shooter activo toma el nuevo objetivo en el siguiente ciclo y Panels lo muestra en `Objetivo_ticks_s`. `Rueda_ticks_s` muestra la velocidad medida. Se aceptan valores mayores que 0 y de hasta 2170 ticks/s. Si el valor es inválido mientras gira, se conserva el último objetivo válido.
 
 Para comprobar que el valor de Panels llega al TeleOp con el shooter apagado, revisa **Shooter configurado (ticks/s)** en la Driver Station desde **INIT**. Durante la ejecución, Panels muestra esa misma lectura en `Configurado_TeleOp_ticks_s` junto con `Objetivo_ticks_s`, que es lo que recibe el controlador.
 
-Selecciona **Shooter Tuning** en el grupo **Pruebas**, con la rueda despejada y sin pelotas. Selecciona `ShooterConfig.testMode` en **Configurables**. Si quieres el CSV, activa `recordTrace` antes de **START**. Después de **START**, con la rueda en reposo, pulsa y mantén **X** en el mando 1. Soltar **X** cancela el ensayo. **STOP** corta la potencia y cierra el CSV. La rueda puede seguir girando por inercia.
+Selecciona **Shooter Tuning** en el grupo **Pruebas**, con la rueda despejada y sin pelotas. Selecciona `PanelsConfig.ShooterConfig.testMode` en **Configurables**. Si quieres el CSV, activa `recordTrace` antes de **START**. Después de **START**, con la rueda en reposo, pulsa y mantén **X** en el mando 1. Soltar **X** cancela el ensayo. **STOP** corta la potencia y cierra el CSV. La rueda puede seguir girando por inercia.
 
 | Modo | Qué medir | Cómo interpretar el resultado |
 | --- | --- | --- |
@@ -70,7 +70,7 @@ Selecciona **Shooter Tuning** en el grupo **Pruebas**, con la rueda despejada y 
 | 1 — FF | Cinco niveles hasta `maxTestVolts` (10 V de inicio), puntos estables y error RMS en V. | Anota las ganancias activas. Con un ajuste válido, suelta **X**, espera a que la rueda esté por debajo de aproximadamente 2.33 ticks/s en valor absoluto y pulsa **A**. `Estado` confirma la aplicación. Cambiar de modo o iniciar otro ensayo descarta la propuesta pendiente. |
 | 2 — Escalones | Tres objetivos al 80, 100 y 120 % de `testTargetTicksPerSecond`, durante 4 s cada uno. Con el objetivo inicial se prueban aproximadamente 933.33, 1166.67 y 1400 ticks/s. | Registra primero una referencia con las ganancias actuales. Cambia una sola ganancia entre pasadas y conserva el objetivo central y la banda. Este modo usa el controlador de TeleOp. Su objetivo de prueba es independiente de `SHOOTER_TARGET_TICKS_PER_SECOND`. |
 
-`kSVolts` está en V. `kVVoltsPerTickPerSecond` y `kPVoltsPerTickPerSecond` usan V/(tick/s), y `kDVoltsPerTickPerSecondSquared` usa V/(tick/s²). Los cambios en Panels y las sugerencias aplicadas con A se usan en ejecución. Copia los valores elegidos a `ShooterConfig.java` para incorporarlos al APK.
+`kSVolts` está en V. `kVVoltsPerTickPerSecond` y `kPVoltsPerTickPerSecond` usan V/(tick/s), y `kDVoltsPerTickPerSecondSquared` usa V/(tick/s²). Los cambios en Panels y las sugerencias aplicadas con A se usan en ejecución. Copia los valores elegidos a `PanelsConfig.java` para incorporarlos al APK.
 
 Las señales `Min_intervalo_ticks_s` y `Max_intervalo_ticks_s` conservan los extremos medidos entre publicaciones. El intervalo solicitado es de 10 ms (hasta 100 Hz), sujeto a la duración del ciclo del OpMode.
 
