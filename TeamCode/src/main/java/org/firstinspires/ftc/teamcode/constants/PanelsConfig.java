@@ -1,7 +1,12 @@
 package org.firstinspires.ftc.teamcode.constants;
 
 import com.bylazar.configurables.annotations.Configurable;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver.EncoderDirection;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver.GoBildaOdometryPods;
 import dev.frozenmilk.sinister.loading.Pinned;
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
 // Panels and Sloth-loaded OpModes must share the same static fields.
 @Pinned
@@ -78,26 +83,45 @@ public final class PanelsConfig {
   public static final class OdometryAimConfig {
     private OdometryAimConfig() {}
 
+    public static final DistanceUnit FIELD_UNIT = DistanceUnit.INCH;
+    public static final GoBildaOdometryPods POD_TYPE = GoBildaOdometryPods.goBILDA_4_BAR_POD;
     public static double xPodOffsetMm = -37.450;
     public static double yPodOffsetMm = -174.705;
     public static boolean reverseX = false;
     public static boolean reverseY = false;
-    public static double initialXInches = 0;
-    public static double initialYInches = 0;
+    public static double initialXInches = 72;
+    public static double initialYInches = 72;
     public static double initialHeadingDegrees = 0;
 
-    // Inches in the BIOBUZZ field frame. The aim calculation uses only X and Y.
-    public static double redPublicX = -12.74;
-    public static double redPublicY = -16.52;
-    public static double redScoringX = -12.74;
-    public static double redScoringY = 16.52;
-    public static double bluePublicX = 12.76;
-    public static double bluePublicY = -16.52;
-    public static double blueScoringX = 12.76;
-    public static double blueScoringY = 16.52;
+    // Pedro field coordinates in inches, with (0, 0) at the audience-left corner.
+    public static double redPublicX = 59.26;
+    public static double redPublicY = 55.48;
+    public static double redScoringX = 59.26;
+    public static double redScoringY = 88.52;
+    public static double bluePublicX = 84.76;
+    public static double bluePublicY = 55.48;
+    public static double blueScoringX = 84.76;
+    public static double blueScoringY = 88.52;
     public static final double CELL_HEIGHT_IN = 58.26;
-    public static double sideBoundaryY = 0;
+    public static double sideBoundaryY = 72;
     public static double sideMarginIn = 2;
+
+    public static Pose2D initialPose() {
+      if (!Double.isFinite(initialXInches) || !Double.isFinite(initialYInches)
+          || !Double.isFinite(initialHeadingDegrees)) {
+        throw new IllegalArgumentException("Pose inicial de Pinpoint invalida");
+      }
+      return new Pose2D(FIELD_UNIT, initialXInches, initialYInches, AngleUnit.DEGREES,
+          initialHeadingDegrees);
+    }
+
+    public static EncoderDirection xPodDirection() {
+      return reverseX ? EncoderDirection.REVERSED : EncoderDirection.FORWARD;
+    }
+
+    public static EncoderDirection yPodDirection() {
+      return reverseY ? EncoderDirection.REVERSED : EncoderDirection.FORWARD;
+    }
   }
 
   @Pinned

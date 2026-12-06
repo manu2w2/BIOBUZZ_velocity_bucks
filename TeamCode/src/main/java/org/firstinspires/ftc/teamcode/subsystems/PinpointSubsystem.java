@@ -32,20 +32,14 @@ public class PinpointSubsystem extends SubsystemBase {
 
   public PinpointSubsystem(HardwareMap hardwareMap) {
     if (!Double.isFinite(OdometryAimConfig.xPodOffsetMm)
-        || !Double.isFinite(OdometryAimConfig.yPodOffsetMm)
-        || !Double.isFinite(OdometryAimConfig.initialXInches)
-        || !Double.isFinite(OdometryAimConfig.initialYInches)
-        || !Double.isFinite(OdometryAimConfig.initialHeadingDegrees)) {
+        || !Double.isFinite(OdometryAimConfig.yPodOffsetMm)) {
       throw new IllegalArgumentException("Configuracion de Pinpoint invalida");
     }
-    initialPose = new Pose2D(DistanceUnit.INCH, OdometryAimConfig.initialXInches,
-        OdometryAimConfig.initialYInches, AngleUnit.DEGREES, OdometryAimConfig.initialHeadingDegrees);
+    initialPose = OdometryAimConfig.initialPose();
     pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, RobotConstants.PINPOINT_ODOMETRY);
     pinpoint.setOffsets(OdometryAimConfig.xPodOffsetMm, OdometryAimConfig.yPodOffsetMm, DistanceUnit.MM);
-    pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-    pinpoint.setEncoderDirections(
-        OdometryAimConfig.reverseX ? GoBildaPinpointDriver.EncoderDirection.REVERSED : GoBildaPinpointDriver.EncoderDirection.FORWARD,
-        OdometryAimConfig.reverseY ? GoBildaPinpointDriver.EncoderDirection.REVERSED : GoBildaPinpointDriver.EncoderDirection.FORWARD);
+    pinpoint.setEncoderResolution(OdometryAimConfig.POD_TYPE);
+    pinpoint.setEncoderDirections(OdometryAimConfig.xPodDirection(), OdometryAimConfig.yPodDirection());
     // Robot must stay still during IMU calibration; initial field pose is applied once READY.
     pinpoint.resetPosAndIMU();
   }
@@ -62,11 +56,11 @@ public class PinpointSubsystem extends SubsystemBase {
   public Sample readSample() {
     Pose2D pose = readPose();
     if (pose == null) return null;
-    double vx = pinpoint.getVelX(DistanceUnit.INCH);
-    double vy = pinpoint.getVelY(DistanceUnit.INCH);
+    double vx = pinpoint.getVelX(OdometryAimConfig.FIELD_UNIT);
+    double vy = pinpoint.getVelY(OdometryAimConfig.FIELD_UNIT);
     double turnRate = pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.DEGREES);
     if (!Double.isFinite(vx) || !Double.isFinite(vy) || !Double.isFinite(turnRate)) return null;
-    return new Sample(pose.getX(DistanceUnit.INCH), pose.getY(DistanceUnit.INCH),
+    return new Sample(pose.getX(OdometryAimConfig.FIELD_UNIT), pose.getY(OdometryAimConfig.FIELD_UNIT),
         pose.getHeading(AngleUnit.DEGREES), vx, vy, turnRate);
   }
 
@@ -86,8 +80,8 @@ public class PinpointSubsystem extends SubsystemBase {
       return null;
     }
     Pose2D pose = pinpoint.getPosition();
-    if (pose == null || !Double.isFinite(pose.getX(DistanceUnit.INCH))
-        || !Double.isFinite(pose.getY(DistanceUnit.INCH))
+    if (pose == null || !Double.isFinite(pose.getX(OdometryAimConfig.FIELD_UNIT))
+        || !Double.isFinite(pose.getY(OdometryAimConfig.FIELD_UNIT))
         || !Double.isFinite(pose.getHeading(AngleUnit.DEGREES))) return null;
     return pose;
   }

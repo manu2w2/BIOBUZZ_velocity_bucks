@@ -76,7 +76,7 @@ public final class AimDiagnostics extends OpMode {
     telemetry.addData("Horizonte (s)", Double.isFinite(leadSec) ? leadSec : "Falta el tiempo de salida o vuelo");
     Sample pose = readPinpoint();
     if (pose != null) {
-      telemetry.addData("X / Y / rumbo", "%.2f / %.2f pulg / %.1f grados",
+      telemetry.addData("Pedro X / Y / rumbo", "%.2f / %.2f pulg / %.1f grados",
           pose.x, pose.y, pose.heading);
       double speed = Math.hypot(pose.vx, pose.vy);
       telemetry.addData("vX / vY / giro", "%.2f / %.2f pulg/s / %.1f grados/s",

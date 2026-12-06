@@ -20,19 +20,21 @@ Aztecbot 22571 participó en el México Premier Event de julio de 2026, en la te
 
 El equipo confirmó HD Hex con encoder, cajas reales 2.89:1 y 3.61:1, engrane del motor de 47 dientes y de la torreta de 100, con una relación total de aproximadamente 22.197:1 y 621.5 cuentas por vuelta. TeleOp toma automáticamente como cero la posición del encoder al pulsar INIT. Coloca la torreta en su centro físico antes de ese paso. Los límites provisionales van de −90° a +90° y requieren comprobar la holgura de cables. El encoder y el cero físico determinan los límites por software.
 
-Manuel midió los offsets de los pods desde el **centro del agujero de la torreta**. El punto de seguimiento de Pinpoint es ese mismo pivote, con X pod **−37.450 mm** e Y pod **−174.705 mm**. El Hardware Map usa `pinpoint`. La pose inicial predeterminada es `(0, 0, 0°)`. Antes de habilitar el seguimiento, cambia esa pose por la posición y el rumbo medidos del pivote en la cancha.
+Manuel midió los offsets de los pods desde el **centro del agujero de la torreta**. El punto de seguimiento de Pinpoint es ese mismo pivote, con X pod **−37.450 mm** e Y pod **−174.705 mm**. Pedro y TeleOp leen los mismos offsets y sentidos de pods desde `OdometryAimConfig`. El Hardware Map usa `pinpoint`. La pose inicial predeterminada es `(72, 72, 0°)`, en el centro de la cancha. Antes de habilitar el seguimiento, configura la posición y el rumbo medidos del pivote.
 
 ## Apuntado con Pinpoint
 
-El origen está en el centro de los tapetes. Desde el público, +X va hacia el HIVE azul, +Y hacia el lado de puntuación y el rumbo positivo gira de +X hacia +Y. Pinpoint recibe la pose en este marco durante INIT. Verifica los signos con el chasis a 0° y a 90° antes de usar las velocidades para apuntar. [Guía de goBILDA Pinpoint](https://www.gobilda.com/content/user_manuals/3110-0002-0001%20User%20Guide.pdf#page=6)
+El origen `(0, 0)` de Pedro está en la esquina inferior izquierda, vista desde el público. +X va hacia el HIVE azul, +Y hacia el lado de puntuación y el rumbo positivo gira de +X hacia +Y. Un punto del marco anterior centrado en cancha se convierte sumando 72 pulgadas a X e Y. El rumbo y los vectores de velocidad conservan sus valores. [Coordenadas de Pedro Pathing](https://pedropathing.com/docs/pathing/reference/coordinates)
+
+TeleOp carga la pose compartida en Pinpoint durante INIT. `Constants.createFollower()` usa esa misma pose para construir el follower de Pedro. Un autónomo puede indicar su propia posición de salida con `setPose()` en el mismo marco. Por ejemplo, `PoseFactory.degrees().of(24, 36, 90)` equivale a configurar X = 24, Y = 36 y rumbo = 90° en TeleOp. Verifica los signos con el chasis a 0° y a 90°.
 
 La alianza y el lado Y seleccionan la CELL nominal. Dentro de la franja de cruce se conserva el último lado elegido. Si el robot arranca dentro de esa franja, espera a salir para elegir. El blanco virtual se calcula como `CELL − velocidad × (demora de salida + tiempo de vuelo)`. La torreta apunta desde su pivote a ese blanco en el plano horizontal. El piloto confirma que la CELL elegida esté arriba.
 
 | Parámetros | Valor inicial y ajuste |
 | --- | --- |
-| `OdometryAimConfig.initialXInches`, `initialYInches`, `initialHeadingDegrees` | 0, 0 y 0°. Medir el pivote y el rumbo real antes de INIT. |
-| Coordenadas nominales de CELL | Según alianza, X de −12.74 o +12.76 in y Y de −16.52 o +16.52 in. Z = 58.26 in documenta la altura. Los X e Y de cada CELL se ajustan por separado antes de INIT. |
-| `sideBoundaryY`, `sideMarginIn` | Frontera Y = 0 in y margen provisional de 2 in por lado. Ajustar con trazas de cruces en INIT. |
+| `OdometryAimConfig.initialXInches`, `initialYInches`, `initialHeadingDegrees` | 72, 72 y 0°. Medir el pivote y el rumbo real antes de INIT. |
+| Coordenadas nominales de CELL | X roja = 59.26 in, X azul = 84.76 in. Y público = 55.48 in, Y puntuación = 88.52 in. Z = 58.26 in documenta la altura. Los X e Y de cada CELL se ajustan por separado antes de INIT. |
+| `sideBoundaryY`, `sideMarginIn` | Frontera Y = 72 in y margen provisional de 2 in por lado. Ajustar con trazas de cruces en INIT. |
 | `TurretConfig.aimEnabled`, `compensateMotion` | Asistencia apagada y compensación activada por defecto. Se leen en INIT. Para probar seguimiento nominal, configurar `aimEnabled=true` y `compensateMotion=false`. |
 | `zeroHeadingDeg` | 0°. Medir la diferencia entre el rumbo del chasis y la dirección del shooter con la torreta en su centro. Se lee en INIT. |
 | `maxSpeedIps`, `maxTurnDps` | Límites iniciales de 12 in/s y 25°/s. Verificar con desplazamientos y giros lentos. Se leen en INIT. |

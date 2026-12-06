@@ -5,16 +5,20 @@ import com.pedropathing.algorithm.ForesightConfig;
 import com.pedropathing.controllers.Controller;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Matrix;
+import com.pedropathing.math.Pose;
 import com.pedropathing.math.Vector2D;
 import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.revhub.drivetrains.MecanumConfig;
 import com.pedropathing.revhub.localizers.PinpointConfig;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
-import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
+import org.firstinspires.ftc.teamcode.constants.PanelsConfig.OdometryAimConfig;
+import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 
 /**
  * Pedro Pathing 3.0 constants. The values below are placeholders: run the AutoTune procedures in
@@ -37,16 +41,18 @@ public class Constants {
         c.manualBrakeMode.set(false);
     });
 
-    public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
-        c.name.set("pinpoint");
-        c.xPodOffset.set(-5.0);
-        c.yPodOffset.set(0.5);
-        c.offsetUnits.set(DistanceUnit.INCH);
-        c.globalDistanceUnit.set(DistanceUnit.INCH);
-        c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
-        c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
-    });
+    public static PinpointConfig localizerConfig() {
+        return new PinpointConfig(c -> {
+            c.name.set(RobotConstants.PINPOINT_ODOMETRY);
+            c.xPodOffset.set(OdometryAimConfig.xPodOffsetMm);
+            c.yPodOffset.set(OdometryAimConfig.yPodOffsetMm);
+            c.offsetUnits.set(DistanceUnit.MM);
+            c.globalDistanceUnit.set(OdometryAimConfig.FIELD_UNIT);
+            c.podType.set(OdometryAimConfig.POD_TYPE);
+            c.xPodDirection.set(OdometryAimConfig.xPodDirection());
+            c.yPodDirection.set(OdometryAimConfig.yPodDirection());
+        });
+    }
 
     public static ForesightConfig foresightConfig = new ForesightConfig(c -> {
         // The end constraints (timeoutConstraint etc.) that decide when FollowPathCommand and HoldPointCommand finish
@@ -76,10 +82,21 @@ public class Constants {
     });
 
     public static Follower createFollower(HardwareMap hardwareMap) {
-        return new Follower(
-                new PinpointLocalizer(hardwareMap, localizerConfig),
+        Pose start = initialPose();
+        PinpointConfig config = localizerConfig();
+        config.resetMode.set(PinpointLocalizer.ResetMode.RESET_AND_RECALIBRATE_IMU);
+        Follower follower = new Follower(
+                new PinpointLocalizer(hardwareMap, config),
                 new Mecanum(hardwareMap, drivetrainConfig),
                 new Foresight(foresightConfig)
         );
+        follower.setPose(start);
+        return follower;
+    }
+
+    public static Pose initialPose() {
+        Pose2D pose = OdometryAimConfig.initialPose();
+        return new Pose(pose.getX(OdometryAimConfig.FIELD_UNIT), pose.getY(OdometryAimConfig.FIELD_UNIT),
+                pose.getHeading(AngleUnit.RADIANS));
     }
 }

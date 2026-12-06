@@ -33,7 +33,7 @@ public class AimDiagnosticsTest {
     when(turret.getDirection()).thenReturn(DcMotor.Direction.FORWARD);
 
     try (MockedConstruction<PinpointSubsystem> sensors = mockConstruction(PinpointSubsystem.class,
-        (sensor, context) -> when(sensor.readSample()).thenReturn(new Sample(-50, -8, 0, 0, 0, 0)))) {
+        (sensor, context) -> when(sensor.readSample()).thenReturn(new Sample(22, 64, 0, 0, 0, 0)))) {
       opMode.init();
       opMode.init_loop();
       opMode.start();

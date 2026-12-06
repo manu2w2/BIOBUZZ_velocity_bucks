@@ -43,17 +43,17 @@ public class TurretAimCommandTest {
   }
 
   @Test public void waitsForStableAimAndInvalidatesItOnCellSwitch() {
-    tick(0, sample(-8, 0));
-    tick(.10, sample(-8, 0));
+    tick(0, sample(64, 0));
+    tick(.10, sample(64, 0));
     assertFalse(command.ready());
-    tick(.20, sample(-8, 0));
+    tick(.20, sample(64, 0));
     assertTrue(command.ready());
-    tick(.30, sample(8, 0));
+    tick(.30, sample(80, 0));
     assertTrue(command.sideChanged());
     assertFalse(command.ready());
-    tick(.40, sample(8, 0));
+    tick(.40, sample(80, 0));
     assertFalse(command.sideChanged());
-    tick(.50, sample(8, 0));
+    tick(.50, sample(80, 0));
     assertTrue(command.ready());
     verify(pinpoint, times(6)).readSample();
     clearInvocations(turret);
@@ -63,16 +63,16 @@ public class TurretAimCommandTest {
   }
 
   @Test public void invalidPoseTooMuchSpeedAndLoopGapStopTheTurret() {
-    tick(0, sample(-8, 0));
-    tick(.10, sample(-8, 0));
-    tick(.20, sample(-8, 0));
+    tick(0, sample(64, 0));
+    tick(.10, sample(64, 0));
+    tick(.20, sample(64, 0));
     assertTrue(command.ready());
     clearInvocations(turret);
     tick(.30, null);
     assertFalse(command.ready());
     verify(turret).stop();
-    tick(.40, sample(-8, 100));
-    tick(.65, sample(-8, 0));
+    tick(.40, sample(64, 100));
+    tick(.65, sample(64, 0));
     verify(turret, times(3)).stop();
     verify(turret, never()).update();
   }
@@ -80,7 +80,7 @@ public class TurretAimCommandTest {
   @Test public void rejectsAnUnreachableAngleWithoutDrivingTheMotor() {
     when(turret.setTargetDegrees(anyDouble())).thenReturn(false);
     clearInvocations(turret);
-    tick(0, sample(-8, 0));
+    tick(0, sample(64, 0));
     assertFalse(command.ready());
     verify(turret).stop();
     verify(turret, never()).update();
@@ -89,7 +89,7 @@ public class TurretAimCommandTest {
   @Test public void compensationRequiresMeasuredTimes() {
     TurretConfig.compensateMotion = true;
     start();
-    tick(0, sample(-8, 0));
+    tick(0, sample(64, 0));
     assertFalse(command.ready());
     verify(turret, never()).update();
   }
@@ -99,10 +99,10 @@ public class TurretAimCommandTest {
     TurretConfig.feedDelaySec = .20;
     TurretConfig.flightTimeSec = .30;
     start();
-    tick(0, new Sample(-50, -16.52, 0, 0, 10, 0));
+    tick(0, new Sample(22, 55.48, 0, 0, 10, 0));
 
     double expected = Math.toDegrees(Math.atan2(-5, 37.26));
-    assertEquals(-21.52, command.solution().y, 1e-9);
+    assertEquals(50.48, command.solution().y, 1e-9);
     assertEquals(expected, command.solution().angle, 1e-9);
     verify(turret).setTargetDegrees(command.solution().angle);
   }
@@ -119,6 +119,6 @@ public class TurretAimCommandTest {
   }
 
   private static Sample sample(double y, double vx) {
-    return new Sample(-50, y, 0, vx, 0, 0);
+    return new Sample(22, y, 0, vx, 0, 0);
   }
 }
