@@ -78,6 +78,7 @@ public abstract class TeleOpMain extends CommandOpMode {
         PollenServoConfig.upPosition, PollenServoConfig.downPosition);
   }
 
+  /** Toma el cero de la torreta y prepara Pinpoint antes de habilitar la asistencia. */
   private void initializeTurretAndPinpoint() {
     assistEnabled = TurretConfig.aimEnabled;
     try {
@@ -154,6 +155,7 @@ public abstract class TeleOpMain extends CommandOpMode {
     double feedMs;
     try {
       controls.sampleFireTrigger();
+      // Primero actualiza shooter y apuntado. Después decide si se puede abrir el tope o alimentar.
       super.run();
       aimReady = !assistEnabled || turretAim != null && turretAim.ready();
       double feedStart = seconds();
@@ -195,7 +197,7 @@ public abstract class TeleOpMain extends CommandOpMode {
     panelsMs = 0;
     if (!benchPanels) return;
     double panelsStart = seconds();
-    // Use real feed start, but keep the same burst across normal RPM pauses.
+    // Mide desde la primera orden de avance del transfer y conserva la misma ráfaga en las pausas de RPM.
     burstStarted = intake.transferPower() > 0 && intake.gateOpen()
         || burstStarted && intake.gateOpen();
     double speed = shooterSubsystem.validReading() ? shooterSubsystem.getVelocityTicksPerSecond() : Double.NaN;
@@ -298,7 +300,7 @@ public abstract class TeleOpMain extends CommandOpMode {
   }
 
   private static void stopAll(Runnable... actions) {
-    // Attempt every stop and propagate the last failure, as in nested finally blocks.
+    // Intenta detener todos los mecanismos aunque alguno falle y propaga el último error al finalizar.
     Throwable lastFailure = null;
     for (Runnable action : actions) {
       if (action == null) continue;

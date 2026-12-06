@@ -4,6 +4,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;
 
+/** Verifica el centro y el sentido del encoder con desplazamientos cortos a potencia limitada. */
 @TeleOp(name = "Prueba de centro de torreta", group = "Pruebas")
 public final class TurretCenterTest extends OpMode {
   private static final double TEST_DEGREES = 8;
@@ -26,6 +27,7 @@ public final class TurretCenterTest extends OpMode {
     }
     previousCenter = gamepad1.y;
     boolean calibrated = turret.sampleAngle();
+    // Si abandona la ventana de prueba, el piloto debe volver a centrar y confirmar con Y.
     if (calibrated && Math.abs(turret.getCurrentDegrees()) > GUARD_DEGREES) outsideGuard = true;
     boolean oneDirection = gamepad1.dpad_left != gamepad1.dpad_right;
     if (calibrated && !outsideGuard && gamepad1.a && oneDirection

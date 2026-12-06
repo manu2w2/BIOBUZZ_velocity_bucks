@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.control;
 
 import java.util.Locale;
 
-/** Tracks the largest peak-to-trough drop during a feed request. */
+/** Mide la mayor caída de velocidad, la recuperación y el tiempo al límite durante una ráfaga. */
 public final class ShooterRecovery {
   public double before = Double.NaN;
   public double minimum = Double.NaN;
@@ -24,13 +24,14 @@ public final class ShooterRecovery {
 
   public void sample(double now, boolean request, double velocity, double target, double band,
       boolean saturated) {
-    // The power recorded at the previous sample was applied until this sample.
+    // Atribuye el intervalo transcurrido a la potencia registrada en la muestra anterior.
     if (observing && previousSaturated) {
       saturatedSeconds += now - previousTime;
       currentSummary = null;
     }
     previousTime = now;
     previousSaturated = saturated;
+    // Conserva las dos ráfagas anteriores para comparar con la actual en Panels.
     if (request && !previousRequest) {
       previousSummaries[1] = previousSummaries[0];
       previousSummaries[0] = summary(0);
@@ -72,13 +73,14 @@ public final class ShooterRecovery {
       return;
     }
     if (Double.isNaN(withinSince)) withinSince = now;
+    // Confirma estabilidad por 250 ms, pero mide hasta la primera entrada a la banda.
     if (now - withinSince >= 0.25) {
       recovery = withinSince - dipTime;
       if (!request) observing = false;
     }
   }
 
-  /** Age zero is the current attempt. Older rows are frozen at the next trigger press. */
+  /** La fila cero es la ráfaga actual. Las anteriores se congelan al comenzar otra ráfaga. */
   public String summary(int age) {
     if (age > 0) return previousSummaries[age - 1];
     if (shotNumber == 0) return null;

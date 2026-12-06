@@ -8,7 +8,7 @@ import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.TwoPositionServoSubsystem;
 
-/** Applies the intake, transfer and tope decision after the scheduler has refreshed the sensors. */
+/** Aplica las órdenes al tope, intake y transfer con las lecturas más recientes del scheduler. */
 final class IntakeCoordinator {
   private final IntakeSubsystem intake;
   private final TransferSubsystem transfer;
@@ -39,18 +39,21 @@ final class IntakeCoordinator {
 
   void update(double now, boolean toggle, boolean reverse, boolean requested, boolean aimReady,
       boolean sideChanged, ShooterSubsystem shooter) {
+    // Guarda el estado de recolección para retomarlo después de soltar el gatillo.
     if (toggle && !toggleWasPressed && !reverse && !requested) {
       collectionEnabled = !collectionEnabled;
     }
     toggleWasPressed = toggle;
     double feedIntake = ShooterConfig.feedIntakePower;
     double feedTransfer = ShooterConfig.feedTransferPower;
+    // El cambio de CELL invalida la solicitud anterior hasta que el piloto vuelva a accionar el gatillo.
     if (requested && sideChanged) burst.requireRelease();
     BurstFeed.State state = burst.update(now, requested, reverse, aimReady && now >= closeUntil,
         shooter.isActive() && shooter.validReading(), shooter.getVelocityTicksPerSecond(),
         shooter.getTargetTicksPerSecond(), tope.available() && validPower(feedIntake, feedTransfer));
 
     boolean nextGateOpen = burst.gateOpen();
+    // Detén ambos motores mientras el servo cambia de posición. El cierre también demora la reversa.
     if (!gateOpen && nextGateOpen) stopMotors();
     if (gateOpen && !nextGateOpen) {
       stopMotors();

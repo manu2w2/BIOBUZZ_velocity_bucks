@@ -11,7 +11,7 @@ import org.firstinspires.ftc.teamcode.control.ShooterVelocityController;
 import org.firstinspires.ftc.teamcode.subsystems.PinpointSubsystem.Sample;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 
-/** Optional per-loop CSV. Panels and the controller keep working if the file is unavailable. */
+/** Registro de taller que sincroniza velocidad, alimentación, apuntado y tiempos de ciclo en un CSV. */
 public final class ShooterTrace {
   private BufferedWriter writer;
   private double start;
@@ -59,6 +59,7 @@ public final class ShooterTrace {
           + "," + loopMs + "," + controlMs + "," + feedMs
           + "," + assistEnabled + "," + aimReady + aimColumns(aim)
           + "," + panelsMs + "," + dsMs + "," + previousWriteMs + "\n");
+      // El costo de escribir esta fila queda disponible para registrarlo en la siguiente.
       previousWriteMs = (System.nanoTime() - started) * 1e-6;
     } catch (IOException unavailable) {
       stop();
@@ -66,6 +67,7 @@ public final class ShooterTrace {
     }
   }
 
+  /** Deja vacíos los datos de apuntado que falten para conservar la posición de cada columna. */
   private static String aimColumns(TurretAimCommand aim) {
     Sample pose = aim == null ? null : aim.sample();
     Solution target = aim == null ? null : aim.solution();

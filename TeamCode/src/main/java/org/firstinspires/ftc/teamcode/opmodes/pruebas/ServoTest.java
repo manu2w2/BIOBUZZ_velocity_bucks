@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.Range;
 
+/** Ajusta manualmente el servo para identificar las posiciones de reposo y apertura del tope. */
 @TeleOp(name = "Prueba de Servo", group = "Pruebas")
 public class ServoTest extends OpMode {
   private static final String SERVO_NAME = "servo1";
@@ -22,7 +23,7 @@ public class ServoTest extends OpMode {
 
   @Override
   public void start() {
-    // Discard presses recorded during INIT.
+    // Descarta las pulsaciones que quedaron registradas durante INIT.
     gamepad1.dpadLeftWasPressed();
     gamepad1.dpadRightWasPressed();
     gamepad1.aWasPressed();

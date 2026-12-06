@@ -103,9 +103,10 @@ public class BurstFeedTest {
     tick(0, 2500);
     tick(.10, 2500);
     assertEquals(State.OPENING, tick(.21, 2500));
-    tick(.32, 2500);
-    tick(.43, 2500);
+    tick(.31, 2500);
+    assertEquals(State.OPENING, tick(.40, 2500));
+    assertEquals(State.FEEDING, tick(.42, 2500));
     tick(.54, 2500);
-    assertEquals(State.FEEDING, tick(.65, 2500));
+    tick(.65, 2500);
   }
 }

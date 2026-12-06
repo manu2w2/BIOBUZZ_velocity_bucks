@@ -14,6 +14,7 @@ import org.firstinspires.ftc.teamcode.constants.PanelsConfig.ShooterConfig;
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 import org.firstinspires.ftc.teamcode.control.ShooterVelocityController;
 
+/** Lee el encoder, regula la velocidad del flywheel y convierte el voltaje pedido en potencia del motor. */
 public class ShooterSubsystem extends SubsystemBase {
   private final MotorEx motor;
   private final ShooterVelocityController controller = new ShooterVelocityController();
@@ -34,11 +35,12 @@ public class ShooterSubsystem extends SubsystemBase {
     motor.motor.setPower(0);
     motor.setInverted(true);
     motor.setZeroPowerBehavior(Motor.ZeroPowerBehavior.FLOAT);
-    // The software controller owns the output; encoder readings remain available.
+    // El controlador de Java manda potencia directa y sigue leyendo el encoder para cerrar el lazo.
     motor.motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
     motor.setRunMode(Motor.RunMode.RawPower);
   }
 
+  /** RB alterna el arranque manual. El gatillo también mantiene el objetivo mientras se solicita disparo. */
   public Command teleOpCommand(BooleanSupplier toggleButton, BooleanSupplier fireRequested) {
     return new CommandBase() {
       private boolean toggleWasPressed;
@@ -60,6 +62,7 @@ public class ShooterSubsystem extends SubsystemBase {
         toggleWasPressed = pressed;
         if (manualEnabled || fireRequested.getAsBoolean()) {
           double rpm = ShooterVelocityController.toRpm(ShooterConfig.SHOOTER_TARGET_TICKS_PER_SECOND);
+          // Un ajuste válido de Panels reemplaza el objetivo en vivo. Conserva el anterior si es inválido.
           if (rpm != getTargetRpm() && Double.isFinite(rpm)
               && rpm > 0 && rpm <= RobotConstants.SHOOTER_FREE_SPEED_RPM) {
             setTargetRpm(rpm);
@@ -94,7 +97,7 @@ public class ShooterSubsystem extends SubsystemBase {
     lastUpdateNanos = 0;
   }
 
-  /** Called while the shooter command owns the subsystem. */
+  /** Ejecuta un ciclo de control con lecturas nuevas del encoder y del voltaje del Hub. */
   public void update() {
     if (motionFault) return;
     if (!sample()) {
@@ -106,6 +109,7 @@ public class ShooterSubsystem extends SubsystemBase {
     long now = System.nanoTime();
     double dt = lastUpdateNanos == 0 ? 0 : (now - lastUpdateNanos) * 1e-9;
     lastUpdateNanos = now;
+    // Bloquea la salida si el motor recibe potencia pero el encoder apenas registra avance durante 1.5 s.
     if (outputPower >= 0.40 && measuredRpm < 0.10 * targetRpm) {
       if (lowSpeedSince == 0) lowSpeedSince = now;
       if (now - lowSpeedSince >= 1_500_000_000L) {
@@ -152,6 +156,7 @@ public class ShooterSubsystem extends SubsystemBase {
       disableOutput();
       return;
     }
+    // Compensa cambios del voltaje de batería y limita la salida al avance permitido.
     double power = volts / batteryVolts;
     outputPower = Math.max(0, Math.min(RobotConstants.SHOOTER_MAX_POWER, power));
     motor.set(outputPower);
@@ -164,6 +169,7 @@ public class ShooterSubsystem extends SubsystemBase {
     motor.set(0);
   }
 
+  /** Aplica voltaje de prueba en lazo abierto, con el objetivo de velocidad en cero. */
   public void testVolts(double volts) {
     targetRpm = 0;
     if (sample()) applyVolts(volts);
@@ -209,6 +215,7 @@ public class ShooterSubsystem extends SubsystemBase {
     return outputPower;
   }
 
+  /** Modo de banco para estimar la velocidad libre con potencia máxima. */
   public void runAtMaxPowerForTest() {
     if (!sample()) {
       stop();
@@ -240,7 +247,7 @@ public class ShooterSubsystem extends SubsystemBase {
     lowSpeedSince = 0;
     motionFault = false;
     controller.reset();
-    // Use set(0) to keep MotorEx's cached power consistent for the next start.
+    // Actualiza también la potencia que MotorEx guarda para el siguiente arranque.
     motor.set(0);
   }
 }

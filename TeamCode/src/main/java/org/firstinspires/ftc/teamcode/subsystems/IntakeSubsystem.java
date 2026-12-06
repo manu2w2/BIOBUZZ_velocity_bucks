@@ -6,6 +6,7 @@ import com.seattlesolvers.solverslib.command.SubsystemBase;
 import com.seattlesolvers.solverslib.hardware.motors.Motor;
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 
+/** Motor de recolección. Comparte el sentido de avance entre recoger y alimentar el shooter. */
 public class IntakeSubsystem extends SubsystemBase {
   private final Motor intakeMotor;
 

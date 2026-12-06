@@ -5,6 +5,7 @@ import com.seattlesolvers.solverslib.command.CommandBase;
 import java.util.function.BooleanSupplier;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 
+/** Estima la velocidad libre a partir de las cuentas del encoder tras dejar acelerar la rueda. */
 public class ShooterFreeSpeedCommand extends CommandBase {
   private static final double SPIN_UP_SECONDS = 3.0;
   private static final double SAMPLE_SECONDS = 2.0;
@@ -50,6 +51,7 @@ public class ShooterFreeSpeedCommand extends CommandBase {
     if (running && !shooter.validReading()) stopTest(shooter.fault());
     if (running) {
       double elapsed = timer.seconds();
+      // Mide solo el tramo posterior a la aceleración inicial para evitar subestimar la velocidad libre.
       if (sampleStartSeconds < 0 && elapsed >= SPIN_UP_SECONDS) {
         sampleStartTicks = shooter.getEncoderPosition();
         sampleStartSeconds = timer.seconds();

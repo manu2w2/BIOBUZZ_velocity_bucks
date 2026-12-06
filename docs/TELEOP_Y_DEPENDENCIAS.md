@@ -1,6 +1,6 @@
 # TeleOp, hardware y dependencias
 
-Controles revisados el 3 de diciembre de 2026. Los OpModes comparten comandos y subsistemas. `RobotConstants` conserva nombres y potencias base. `PanelsConfig` agrupa los ajustes de taller por subsistema.
+Controles revisados el 6 de diciembre de 2026. Los OpModes comparten comandos y subsistemas. `RobotConstants` conserva nombres y potencias base. `PanelsConfig` agrupa los ajustes de taller por subsistema.
 
 ## Dónde hacer un cambio
 
@@ -32,20 +32,30 @@ Estos nombres reflejan el código, no una inspección física. Los cuatro motore
 
 | Mando 1 | Acción |
 | --- | --- |
-| Bumper izquierdo | Alterna la recogida con ambos motores a magnitud 0.90. Las pulsaciones durante reversa se ignoran. |
+| Bumper izquierdo | Alterna la recogida con ambos motores a magnitud 0.90. Las pulsaciones durante reversa o una solicitud de disparo se ignoran. |
 | Bumper derecho | Alterna el encendido manual del shooter. |
-| Gatillo izquierdo sostenido | Solicita una ráfaga con tope abierto. Espera a que el shooter se estabilice antes de alimentar a 0.50 de intake y 0.50 de transfer de inicio. Al soltar, corta avance y cierra. El bumper derecho mantiene la rueda encendida entre ráfagas. Un gatillo sostenido en START se habilita al soltarlo. |
+| Gatillo izquierdo sostenido | Solicita una ráfaga a partir del 50 %. El gatillo arranca el shooter y mantiene la solicitud hasta que se suelta. Un gatillo sostenido en START se arma al soltarlo. |
 | B sostenida | Cancela el avance, manda cierre del tope e invierte ambos motores a 0.90 tras el tiempo de cierre. Soltar el gatillo y volver a presionar para iniciar otra ráfaga. |
 
-STOP corta ambos motores y manda cerrar el tope. Reversa interrumpe la ráfaga y tiene prioridad sobre la recogida. Una lectura inválida del shooter durante una ráfaga corta la alimentación y requiere soltar el gatillo para rearmar. El recorrido tiene ruedas flexibles. Es posible que una pieza ya enganchada siga avanzando aunque se corte potencia. El encoder mide la rueda del shooter y el conteo de piezas se verifica por observación en taller.
+| Estado de disparo | Qué hace el coordinador |
+| --- | --- |
+| `WAITING` | Mantiene cerrado el tope mientras espera velocidad estable, shooter activo con lecturas válidas, servo disponible, potencias válidas y fin de cualquier cierre anterior. Si la asistencia está activa, también espera permiso de apuntado. |
+| `OPENING` | Manda la apertura y mantiene parados intake y transfer durante `topeOpenSeconds`. Aun después de ese tiempo, espera a que el shooter esté estable antes de alimentar. |
+| `FEEDING` | Mueve intake y transfer a sus potencias de alimentación. Ambas empiezan en 0.50. |
+| `RECOVERING` | Si se habilitó la pausa y el error de velocidad rebasa su banda, detiene ambos motores con el tope abierto. Reanuda al recuperar la estabilidad. |
+| `REARM` | Cierra el tope y espera que el piloto suelte el gatillo. Se activa por reversa o cambio de CELL con el gatillo sostenido. Con el tope abierto, también se activa si se pierde una lectura válida o el permiso de apuntado, o si pasan más de 0.15 s entre muestras. |
 
-El tope usa `servo1`. Medir reposo y apertura con **Prueba de Servo** y configurar `TOPE_REST_POSITION` y `TOPE_ACTIVE_POSITION`. Medir los tiempos de recorrido para `topeOpenSeconds` y `topeCloseSeconds`. El valor inicial es 0.40 s para ambos. La banda inicial es ±3 % durante 0.20 s. `pauseFeedForRecovery` está apagado al inicio para comparar flujo continuo. Activarlo en taller permite pausar intake y transfer al salir de ±6 % y retomar al recuperar la banda de inicio. Con una tanda de hasta cuatro pelotas cargadas, comparar el flujo a potencia constante y con pausas usando el mismo objetivo y batería.
+Al soltar el gatillo, el coordinador entra en reposo, manda cerrar el tope y espera el tiempo de cierre antes de retomar la recogida o permitir la reversa. STOP corta la potencia de los motores y manda cerrar el tope. Una pieza ya enganchada en las ruedas flexibles puede seguir avanzando por inercia. El encoder mide la rueda del shooter y el conteo de piezas se verifica por observación en taller.
+
+El tope usa `servo1`. Los valores de `TOPE_REST_POSITION` y `TOPE_ACTIVE_POSITION` son 0.50 y 0.20. Comprueba las posiciones con **Prueba de Servo** y mide cuánto tarda en recorrerlas. `topeOpenSeconds` y `topeCloseSeconds` dan 0.20 s para abrir y 0.40 s para cerrar.
+
+La banda inicial es ±3 % durante 0.20 s. `pauseFeedForRecovery` está apagado al inicio. Activarlo en taller permite pausar intake y transfer cuando el error supera ±6 % y retomar al recuperar la banda de inicio. Para comparar una tanda continua con una tanda con pausas, usa el mismo objetivo y batería.
 
 El shooter está configurado para un REV HD Hex con encoder, 28 cuentas por vuelta de la rueda y transmisión 1:1. Configurar `shooterMotor` con el tipo y reducción correctos en el Robot Controller. El objetivo inicial de ambos TeleOp es `PanelsConfig.ShooterConfig.SHOOTER_TARGET_TICKS_PER_SECOND` (1160 ticks/s, aproximadamente 2486 RPM). El límite configurado de objetivo es 4650 RPM. La velocidad alcanzable debe medirse en el robot. La rueda sigue girando por inercia al cortar potencia (`FLOAT`).
 
-El tuner y los dos TeleOp comparten FF + PD con compensación por voltaje. El objetivo, la medición y el error se muestran en ticks/s y RPM estimadas. El controlador trabaja en ticks/s y calcula `kS + kV × objetivo + P × error − D × aceleración medida filtrada` en voltios. Divide por el voltaje del Hub y limita la salida a `SHOOTER_MAX_POWER`.
+El tuner y los dos TeleOp comparten FF + PD con compensación por voltaje. El objetivo, la medición y el error se muestran en ticks/s y RPM estimadas. El controlador trabaja en ticks/s y calcula `kS + kV × objetivo + kP × error − kD × aceleración medida filtrada` en voltios. Divide por el voltaje del Hub y limita la salida a `SHOOTER_MAX_POWER`. Si la potencia aplicada se mantiene al menos al 40 % y la velocidad cae por debajo del 10 % del objetivo durante 1.5 s, el controlador corta la salida. Para rearmarlo, apaga el giro manual si está activo y suelta el gatillo antes de volver a solicitar el disparo.
 
-Coloca la torreta en su centro físico antes de INIT. Ambos TeleOp guardan esa posición del encoder como 0° al inicializar, sin mover el motor. Con la asistencia apagada, el piloto apunta con el chasis. Con `TurretConfig.aimEnabled` activo desde INIT, Pinpoint y la torreta deben validar la solución antes de abrir el tope. La [guía de puesta a punto](TORRETA_INVESTIGACION.md) contiene la configuración y la secuencia de pruebas.
+Coloca la torreta en su centro físico antes de INIT. Ambos TeleOp guardan esa posición del encoder como 0° al inicializar, con el motor detenido. La configuración inicial habilita `TurretConfig.aimEnabled` y deja apagada la compensación de movimiento. Durante el TeleOp, Pinpoint y la torreta deben validar la solución antes de abrir el tope. Con `aimEnabled=false`, el piloto apunta con el chasis. [Guía de puesta a punto](TORRETA_INVESTIGACION.md)
 
 Los tres ejemplos de Pedro y `chasis_mecanum` están deshabilitados. Este último usaba inversión izquierda y otra implementación; no debe reactivarse sin reconciliarlo y probarlo. El paquete `pedroPathing`, dependencias y AutoTune permanecen; las herramientas de ajuste pueden mover el robot y requieren configuración y pruebas específicas. El TeleOp principal no crea ni actualiza un `Follower`.
 

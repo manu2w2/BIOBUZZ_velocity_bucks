@@ -1,6 +1,6 @@
 # Investigación inicial de la torreta
 
-Investigación del 17 de noviembre de 2026 y guía de puesta a punto de la torreta y Pinpoint. El apuntado asistido de TeleOp usa Pinpoint y arranca deshabilitado en la configuración del proyecto.
+Investigación del 17 de noviembre de 2026 y guía de puesta a punto de la torreta y Pinpoint. La configuración actual habilita el apuntado nominal con Pinpoint y deja desactivada la compensación de movimiento.
 
 ## BIOBUZZ
 
@@ -20,9 +20,13 @@ Aztecbot 22571 participó en el México Premier Event de julio de 2026, en la te
 
 El equipo confirmó HD Hex con encoder, cajas reales 2.89:1 y 3.61:1, engrane del motor de 47 dientes y de la torreta de 100, con una relación total de aproximadamente 22.197:1 y 621.5 cuentas por vuelta. TeleOp toma automáticamente como cero la posición del encoder al pulsar INIT. Coloca la torreta en su centro físico antes de ese paso. Los límites provisionales van de −90° a +90° y requieren comprobar la holgura de cables. El encoder y el cero físico determinan los límites por software.
 
-Manuel midió los offsets de los pods desde el **centro del agujero de la torreta**. El punto de seguimiento de Pinpoint es ese mismo pivote, con X pod **−37.450 mm** e Y pod **−174.705 mm**. Pedro y TeleOp leen los mismos offsets y sentidos de pods desde `OdometryAimConfig`. El Hardware Map usa `pinpoint`. La pose inicial predeterminada es `(72, 72, 0°)`, en el centro de la cancha. Antes de habilitar el seguimiento, configura la posición y el rumbo medidos del pivote.
+Manuel midió los offsets de los pods desde el **centro del agujero de la torreta**. El punto de seguimiento de Pinpoint es ese mismo pivote, con X pod **−37.450 mm** e Y pod **−174.705 mm**. Pedro y TeleOp leen los mismos offsets y sentidos de pods desde `OdometryAimConfig`. El Hardware Map usa `pinpoint`. La pose inicial predeterminada es `(0, 0, 0°)`, en el origen de Pedro. Configura la posición y el rumbo medidos del pivote antes de INIT.
 
 ## Apuntado con Pinpoint
+
+En Panels, abre **Configurables** y busca `TurretConfig` en `PanelsConfig`. Ahí se ajustan el nombre del motor, la geometría, los límites, el control y la asistencia. `OdometryAimConfig` contiene los ajustes de pose inicial, pods y coordenadas de las CELL. `motorName` debe coincidir con el motor de la torreta en el Hardware Map. Su valor inicial es `turretMotor`.
+
+Ajusta `positionKp`, `toleranceDegrees` y `maxPower` en vivo. Para aplicar el nombre del motor, la inversión, la geometría, los límites o los parámetros de apuntado y odometría en TeleOp, detén el OpMode, aplica los cambios con la torreta en su centro físico y vuelve a pulsar **INIT**.
 
 El origen `(0, 0)` de Pedro está en la esquina inferior izquierda, vista desde el público. +X va hacia el HIVE azul, +Y hacia el lado de puntuación y el rumbo positivo gira de +X hacia +Y. Un punto del marco anterior centrado en cancha se convierte sumando 72 pulgadas a X e Y. El rumbo y los vectores de velocidad conservan sus valores. [Coordenadas de Pedro Pathing](https://pedropathing.com/docs/pathing/reference/coordinates)
 
@@ -32,15 +36,18 @@ La alianza y el lado Y seleccionan la CELL nominal. Dentro de la franja de cruce
 
 | Parámetros | Valor inicial y ajuste |
 | --- | --- |
-| `OdometryAimConfig.initialXInches`, `initialYInches`, `initialHeadingDegrees` | 72, 72 y 0°. Medir el pivote y el rumbo real antes de INIT. |
-| Coordenadas nominales de CELL | X roja = 59.26 in, X azul = 84.76 in. Y público = 55.48 in, Y puntuación = 88.52 in. Z = 58.26 in documenta la altura. Los X e Y de cada CELL se ajustan por separado antes de INIT. |
-| `sideBoundaryY`, `sideMarginIn` | Frontera Y = 72 in y margen provisional de 2 in por lado. Ajustar con trazas de cruces en INIT. |
-| `TurretConfig.aimEnabled`, `compensateMotion` | Asistencia apagada y compensación activada por defecto. Se leen en INIT. Para probar seguimiento nominal, configurar `aimEnabled=true` y `compensateMotion=false`. |
+| `OdometryAimConfig.initialXInches`, `initialYInches`, `initialHeadingDegrees` | 0, 0 y 0°. Medir el pivote y el rumbo real antes de INIT. |
+| `redPublicX`, `redPublicY` | CELL roja del lado del público. X = 59.26 in, Y = 55.48 in. |
+| `redScoringX`, `redScoringY` | CELL roja del lado de puntuación. X = 59.26 in, Y = 88.52 in. |
+| `bluePublicX`, `bluePublicY` | CELL azul del lado del público. X = 84.76 in, Y = 55.48 in. |
+| `blueScoringX`, `blueScoringY` | CELL azul del lado de puntuación. X = 84.76 in, Y = 88.52 in. |
+| `sideBoundaryY`, `sideMarginIn` | Frontera Y = 72 in y margen de 3 in por lado. Se elige público por debajo de Y = 69 in y puntuación por encima de Y = 75 in. Dentro de esa franja se conserva el último lado. |
+| `TurretConfig.aimEnabled`, `compensateMotion` | `true` y `false`, respectivamente. Se leen en INIT. Para activar la compensación, configura primero los tiempos medidos de salida y vuelo. |
 | `zeroHeadingDeg` | 0°. Medir la diferencia entre el rumbo del chasis y la dirección del shooter con la torreta en su centro. Se lee en INIT. |
 | `maxSpeedIps`, `maxTurnDps` | Límites iniciales de 12 in/s y 25°/s. Verificar con desplazamientos y giros lentos. Se leen en INIT. |
 | `aimStableSec`, `maxPoseGapSec` | 0.15 s de alineación continua y 0.15 s de intervalo máximo entre muestras. Ajustar con las trazas en INIT. |
 | `feedDelaySec`, `flightTimeSec` | −1 s indica que falta medirlos. Medir con vídeo desde el primer avance ordenado hasta la salida y desde la salida hasta la CELL, respectivamente. La compensación exige ambas medidas antes de INIT. |
-| `positionKp`, `toleranceDegrees`, `maxPower` | 0.01 por grado, 2° y 0.15. Ajustes en vivo con validación. La geometría, los límites y la inversión del encoder requieren un nuevo INIT si cambian. |
+| `positionKp`, `toleranceDegrees`, `maxPower` | 0.01 por grado, 2° y 0.50. Se pueden ajustar en vivo. Reduce la potencia para verificar sentido y detención en banco. La geometría, los límites y la inversión del motor requieren un nuevo INIT si cambian. |
 
 Con la asistencia activa, el tope espera RPM y alineación estables y se vuelven a comprobar al terminar la apertura. Un cambio de CELL con el gatillo sostenido exige soltarlo y volver a presionarlo. Si se pierde alineación o pose con el tope abierto, se corta la alimentación y se cierra el tope. El CSV registra esas transiciones, pero la salida de una pieza exige observación física.
 

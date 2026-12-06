@@ -43,6 +43,7 @@ final class TeleOpControls {
     return driver.getButton(Button.B);
   }
 
+  /** Si el gatillo ya está presionado en START, espera que el piloto lo suelte para armarlo. */
   void start() {
     fireTriggerArmed = !fireTriggerHeld();
     fireRequested = false;
@@ -56,6 +57,7 @@ final class TeleOpControls {
     return pressed;
   }
 
+  /** Conserva la solicitud mientras el piloto sostiene el gatillo por encima del umbral. */
   void sampleFireTrigger() {
     boolean held = fireTriggerHeld();
     if (!held) fireTriggerArmed = true;

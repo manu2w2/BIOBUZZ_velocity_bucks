@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.control;
 
 import java.util.Locale;
 
-/** Samples describe the voltage applied during the preceding loop. */
+/** Estima kS y kV con voltajes y velocidades medidos a rueda libre. */
 public final class ShooterCharacterization {
   private static final double SPEED_TOLERANCE_TICKS_PER_SECOND = 35.0 / 3;
   private final double ceiling;
@@ -30,6 +30,7 @@ public final class ShooterCharacterization {
       finish("Encoder invertido: revisar signo");
       return;
     }
+    // Sube el voltaje poco a poco hasta confirmar avance sostenido en el sentido esperado.
     if (Double.isNaN(breakaway)) {
       if (now - windowStart < 0.25) return;
       movingWindows = ticks - lastTicks > 0 && velocity > 0 ? movingWindows + 1 : 0;
@@ -45,6 +46,7 @@ public final class ShooterCharacterization {
       }
       return;
     }
+    // Descarta el nivel si el Hub no entrega el voltaje pedido o se agota el tiempo de medida.
     if (now - levelStart >= 4 || applied + 0.05 < requested) {
       nextLevel(now);
       return;
@@ -53,6 +55,7 @@ public final class ShooterCharacterization {
     voltSum += applied;
     samples++;
     if (now - windowStart < 0.5) return;
+    // Acepta el punto cuando las medias de dos ventanas consecutivas confirman una velocidad estable.
     double mean = velocitySum / samples;
     if (mean > 0 && Math.abs(mean - previousMean) <= Math.max(SPEED_TOLERANCE_TICKS_PER_SECOND, 0.02 * mean)) {
       if (count == 0 || mean > speed[count - 1] + 1) {
@@ -84,6 +87,7 @@ public final class ShooterCharacterization {
     clearWindow(now);
   }
 
+  /** Ajusta V = kS + kV × velocidad. El error RMS resume cuánto se alejan los puntos de la recta. */
   private void fit() {
     if (count < 3) {
       finish("Menos de tres velocidades estables");

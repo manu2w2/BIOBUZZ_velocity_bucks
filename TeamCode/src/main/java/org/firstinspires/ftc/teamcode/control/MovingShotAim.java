@@ -21,6 +21,7 @@ public final class MovingShotAim {
   private final double publicX, publicY, scoringX, scoringY;
   private Side side;
 
+  /** Fija las dos coordenadas de la alianza para la ejecución actual del OpMode. */
   public MovingShotAim(boolean red) {
     publicX = red ? OdometryAimConfig.redPublicX : OdometryAimConfig.bluePublicX;
     publicY = red ? OdometryAimConfig.redPublicY : OdometryAimConfig.bluePublicY;
@@ -35,7 +36,7 @@ public final class MovingShotAim {
         && Double.isFinite(scoringY) && scoringY > boundary;
   }
 
-  /** Returns true on a switch between established sides. */
+  /** Conserva el lado dentro del margen. Devuelve true al cambiar entre dos lados ya definidos. */
   public boolean selectSide(double y) {
     Side previous = side;
     if (y < boundary - margin) side = Side.PUBLICO;
@@ -47,6 +48,7 @@ public final class MovingShotAim {
     return side;
   }
 
+  /** Horizonte de compensación desde el primer avance hasta que la pieza llega a la CELL. */
   public static double measuredLeadSeconds() {
     double feed = TurretConfig.feedDelaySec;
     double flight = TurretConfig.flightTimeSec;
@@ -54,14 +56,16 @@ public final class MovingShotAim {
         ? feed + flight : Double.NaN;
   }
 
-  /** Positions in inches, field heading in degrees, and velocities in inches/sec. */
+  /** Recibe posiciones en pulgadas, rumbo en grados y velocidad en pulgadas por segundo. */
   public Solution solve(double x, double y, double heading, double vx, double vy, double seconds) {
     if (side == null) return null;
+    // Desplaza el blanco virtual en sentido opuesto al movimiento que se quiere compensar.
     double goalX = (side == Side.PUBLICO ? publicX : scoringX) - vx * seconds;
     double goalY = (side == Side.PUBLICO ? publicY : scoringY) - vy * seconds;
     double dx = goalX - x;
     double dy = goalY - y;
     if (!Double.isFinite(dx) || !Double.isFinite(dy) || Math.hypot(dx, dy) < 1e-6) return null;
+    // Convierte del rumbo de campo a un ángulo relativo al frente del shooter, en [-180°, 180°).
     double bearing = Math.toDegrees(Math.atan2(dy, dx));
     double angle = ((bearing - heading + 180) % 360 + 360) % 360 - 180;
     return Double.isFinite(angle) ? new Solution(goalX, goalY, angle) : null;

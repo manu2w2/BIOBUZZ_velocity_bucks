@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.control;
 
 import java.util.Locale;
 
+/** Mide la respuesta del flywheel ante un cambio de velocidad objetivo. */
 public final class ShooterStepMetrics {
   public final double target;
   private final double start, tolerance;
@@ -20,6 +21,7 @@ public final class ShooterStepMetrics {
     start = last = now;
     target = velocity;
     this.initialVelocity = initialVelocity;
+    // t90 se calcula desde la velocidad real al arrancar el escalón, incluso si la rueda ya gira.
     riseThreshold = initialVelocity + 0.9 * (target - initialVelocity);
     previouslyAtLimit = initiallyAtLimit;
     tolerance = velocity * bandPercent / 100;
@@ -38,6 +40,7 @@ public final class ShooterStepMetrics {
     } else {
       inside = settled = Double.NaN;
     }
+    // El ensayo dura cuatro segundos. Usa solo el tramo final para estimar el error residual.
     if (now - start >= 3.5) {
       tailSum += target - velocity;
       tailCount++;

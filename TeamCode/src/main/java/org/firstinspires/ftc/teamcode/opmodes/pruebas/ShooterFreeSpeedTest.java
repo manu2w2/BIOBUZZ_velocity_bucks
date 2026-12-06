@@ -9,6 +9,7 @@ import org.firstinspires.ftc.teamcode.commands.ShooterFreeSpeedCommand;
 import org.firstinspires.ftc.teamcode.opmodes.ShooterPanels;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 
+/** Ejecuta y muestra la prueba de velocidad libre mientras el piloto sostiene X. */
 @TeleOp(name = "Shooter Free Speed", group = "Pruebas")
 public class ShooterFreeSpeedTest extends CommandOpMode {
   private ShooterSubsystem shooter;

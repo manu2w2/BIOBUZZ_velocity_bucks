@@ -37,20 +37,19 @@ public class IntakeCoordinatorTest {
     }
     coordinator.update(.50, false, false, true, true, false, shooter);
     assertTrue(coordinator.gateOpen());
+    coordinator.update(.61, false, false, true, true, false, shooter);
     verify(transfer, never()).feed(anyDouble());
-    for (double now : new double[]{.61, .72, .83, .94}) {
-      coordinator.update(now, false, false, true, true, false, shooter);
-    }
+    coordinator.update(.71, false, false, true, true, false, shooter);
     verify(intake).feed(ShooterConfig.feedIntakePower);
     verify(transfer).feed(ShooterConfig.feedTransferPower);
 
     clearInvocations(intake, transfer, gate);
-    coordinator.update(1.02, false, false, true, false, false, shooter);
+    coordinator.update(.80, false, false, true, false, false, shooter);
     assertFalse(coordinator.gateOpen());
     verify(intake, atLeastOnce()).stop();
     verify(transfer, atLeastOnce()).stop();
     verify(gate).setActive(false);
-    for (double now : new double[]{1.13, 1.24, 1.35, 1.46}) {
+    for (double now : new double[]{.91, 1.02, 1.13, 1.19}) {
       coordinator.update(now, false, false, true, true, false, shooter);
       assertFalse(coordinator.gateOpen());
     }

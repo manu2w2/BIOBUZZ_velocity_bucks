@@ -5,12 +5,12 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.teamcode.constants.PanelsConfig.TurretConfig;
-import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 import org.firstinspires.ftc.teamcode.control.MovingShotAim;
 import org.firstinspires.ftc.teamcode.control.MovingShotAim.Solution;
 import org.firstinspires.ftc.teamcode.subsystems.PinpointSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.PinpointSubsystem.Sample;
 
+/** Muestra el apuntado de ambas alianzas leyendo Pinpoint y el encoder, con los actuadores en reposo. */
 @TeleOp(name = "Diagnostico de apuntado (solo telemetria)", group = "Pruebas")
 public final class AimDiagnostics extends OpMode {
   private MovingShotAim red;
@@ -31,7 +31,7 @@ public final class AimDiagnostics extends OpMode {
     ticksPerTurn = TurretConfig.ticksPerTurn();
     leadSec = MovingShotAim.measuredLeadSeconds();
     try {
-      turret = hardwareMap.tryGet(DcMotor.class, RobotConstants.TURRET_MOTOR);
+      turret = hardwareMap.tryGet(DcMotor.class, TurretConfig.motorName);
       if (turret != null) {
         zeroTicks = turret.getCurrentPosition();
         boolean reversed = turret.getDirection() == DcMotor.Direction.REVERSE;
@@ -131,6 +131,7 @@ public final class AimDiagnostics extends OpMode {
     }
     aim.selectSide(pose.y);
     double heading = pose.heading + TurretConfig.zeroHeadingDeg;
+    // Calcula primero la referencia estática para comparar el ángulo con y sin compensación.
     Solution nominal = aim.solve(pose.x, pose.y, heading, 0, 0, 0);
     if (nominal == null) {
       telemetry.addData(alliance, aim.side() == null ? "Esperando salir del margen" : "Sin angulo valido");

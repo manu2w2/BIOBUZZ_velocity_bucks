@@ -5,6 +5,7 @@ import com.bylazar.telemetry.TelemetryManager;
 import org.firstinspires.ftc.teamcode.control.ShooterVelocityController;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 
+/** Canales de velocidad y voltaje compartidos por TeleOp y Shooter Tuning. */
 public final class ShooterPanels {
   private static final int UPDATE_INTERVAL_MS = 10;
   private double next;
@@ -21,6 +22,7 @@ public final class ShooterPanels {
       minVelocity = Math.min(minVelocity, velocity);
       maxVelocity = Math.max(maxVelocity, velocity);
     }
+    // Conserva los extremos entre publicaciones para que una caída corta siga apareciendo en Panels.
     if (now < next) return null;
     next = now + UPDATE_INTERVAL_MS / 1000.0;
     TelemetryManager panel = PanelsTelemetry.INSTANCE.getTelemetry();

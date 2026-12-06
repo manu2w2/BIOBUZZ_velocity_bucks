@@ -11,7 +11,7 @@ import org.firstinspires.ftc.teamcode.constants.PanelsConfig.OdometryAimConfig;
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 
 public class PinpointSubsystem extends SubsystemBase {
-  /** Position and velocity in the field frame set during INIT. */
+  /** Posición y velocidad en el marco de campo establecido durante INIT. */
   public static final class Sample {
     public final double x, y, heading, vx, vy, turnRate;
 
@@ -40,10 +40,11 @@ public class PinpointSubsystem extends SubsystemBase {
     pinpoint.setOffsets(OdometryAimConfig.xPodOffsetMm, OdometryAimConfig.yPodOffsetMm, DistanceUnit.MM);
     pinpoint.setEncoderResolution(OdometryAimConfig.POD_TYPE);
     pinpoint.setEncoderDirections(OdometryAimConfig.xPodDirection(), OdometryAimConfig.yPodDirection());
-    // Robot must stay still during IMU calibration; initial field pose is applied once READY.
+    // Mantener el robot inmóvil durante la calibración de la IMU hasta que el sensor esté READY.
     pinpoint.resetPosAndIMU();
   }
 
+  /** Cierra la ventana de calibración al arrancar para evitar reubicar el robot en movimiento. */
   public void finishInitialization() {
     initializationClosed = true;
   }
@@ -52,7 +53,7 @@ public class PinpointSubsystem extends SubsystemBase {
     return pinpoint.getDeviceStatus();
   }
 
-  /** Reads the pose and cached velocities from the same bulk update. */
+  /** Lee pose y velocidades de una sola actualización del sensor. */
   public Sample readSample() {
     Pose2D pose = readPose();
     if (pose == null) return null;
@@ -64,7 +65,7 @@ public class PinpointSubsystem extends SubsystemBase {
         pose.getHeading(AngleUnit.DEGREES), vx, vy, turnRate);
   }
 
-  /** Returns null if the sensor does not have a valid initialized pose. */
+  /** Aplica la pose de salida una vez y omite lecturas sin una pose inicial válida. */
   public Pose2D readPose() {
     pinpoint.update();
     if (pinpoint.getDeviceStatus() != GoBildaPinpointDriver.DeviceStatus.READY) {
@@ -76,7 +77,7 @@ public class PinpointSubsystem extends SubsystemBase {
       }
       pinpoint.setPosition(initialPose);
       poseInitialized = true;
-      // Require a subsequent hardware read after setting pose.
+      // Espera la siguiente lectura del hardware para usar la pose que se acaba de aplicar.
       return null;
     }
     Pose2D pose = pinpoint.getPosition();

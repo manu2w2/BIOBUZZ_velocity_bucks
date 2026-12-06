@@ -10,11 +10,13 @@ import org.firstinspires.ftc.teamcode.subsystems.PinpointSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.PinpointSubsystem.Sample;
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;
 
+/** Actualiza la torreta con Pinpoint y comunica a TeleOp cuándo el apuntado permite alimentar. */
 public final class TurretAimCommand extends CommandBase {
   private final TurretSubsystem turret;
   private final PinpointSubsystem pinpoint;
   private final DoubleSupplier clock;
   private final MovingShotAim aim;
+  // Los parámetros de apuntado se leen al construir el comando durante INIT.
   private final double zero = TurretConfig.zeroHeadingDeg;
   private final double maxSpeed = TurretConfig.maxSpeedIps;
   private final double maxTurn = TurretConfig.maxTurnDps;
@@ -75,6 +77,7 @@ public final class TurretAimCommand extends CommandBase {
     double now = clock.getAsDouble();
     double gap = now - lastSample;
     lastSample = now;
+    // Tanto un ciclo atrasado como una lectura lenta pueden dejar una pose demasiado vieja para apuntar.
     if (sample == null || gap > maxGap || gap < 0 || pinpointMs > maxGap * 1000) {
       stopAiming("Pose de Pinpoint invalida o vencida");
       return;
@@ -85,6 +88,7 @@ public final class TurretAimCommand extends CommandBase {
     }
     angle = turret.getCurrentDegrees();
     sideChanged = aim.selectSide(sample.y);
+    // La alineación acumulada para una CELL no autoriza el disparo hacia otra.
     if (sideChanged) alignedSince = Double.NaN;
     if (aim.side() == null) {
       stopAiming("Fuera de lado definido: cruzar el margen");
@@ -99,6 +103,7 @@ public final class TurretAimCommand extends CommandBase {
       stopAiming("Objetivo fuera del recorrido de torreta");
       return;
     }
+    // Exige permanecer dentro de la tolerancia durante todo el intervalo de alineación.
     if (turret.update()) {
       if (Double.isNaN(alignedSince)) alignedSince = now;
     } else {

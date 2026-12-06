@@ -13,6 +13,7 @@ import org.firstinspires.ftc.teamcode.opmodes.ShooterPanels;
 import org.firstinspires.ftc.teamcode.opmodes.ShooterTrace;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 
+/** Pruebas de banco para revisar el encoder, caracterizar el flywheel y medir sus escalones de velocidad. */
 @TeleOp(name = "Shooter Tuning", group = "Pruebas")
 public class ShooterTuning extends OpMode {
   private static final double REST_SPEED_TICKS_PER_SECOND = 7.0 / 3;
@@ -63,6 +64,7 @@ public class ShooterTuning extends OpMode {
     if (!x && running) finish("Cancelado");
     if (!running) {
       shooter.testVolts(0);
+      // Aplica una propuesta solo con confirmación del piloto y con la rueda en reposo.
       if (a && !previousA && !x && selectedMode == 1 && fitPending
           && shooter.validReading()
           && Math.abs(shooter.getVelocityTicksPerSecond()) < REST_SPEED_TICKS_PER_SECOND) {
@@ -153,6 +155,7 @@ public class ShooterTuning extends OpMode {
   }
 
   private void characterize(double now) {
+    // La lectura corresponde al voltaje aplicado durante el ciclo anterior.
     shooter.sampleForTest();
     if (!shooter.validReading()) {
       finish(shooter.fault());
@@ -174,6 +177,7 @@ public class ShooterTuning extends OpMode {
   }
 
   private void startStep(double now) {
+    // Ensaya al 80 %, 100 % y 120 % del objetivo central con las mismas ganancias.
     double velocity = center * (0.8 + index * 0.2);
     lastVelocity = shooter.getVelocityTicksPerSecond();
     step = new ShooterStepMetrics(now, velocity, band, lastVelocity, atPowerLimit());
@@ -186,6 +190,7 @@ public class ShooterTuning extends OpMode {
   }
 
   private void runStep(double now) {
+    // Un cambio de ganancias durante el ensayo invalida la comparación entre escalones.
     if (runS != ShooterConfig.kS || runV != ShooterConfig.kV
         || runP != ShooterConfig.kP || runD != ShooterConfig.kD) {
       finish("Ganancias cambiadas; suelta X para repetir");
@@ -228,7 +233,7 @@ public class ShooterTuning extends OpMode {
     }
     summary += String.format(Locale.ROOT, " | Hub final %.2f V", shooter.batteryVolts());
     finish("Ensayo completo");
-    // Keep the preceding run visible alongside this one until the next run begins.
+    // Conserva el ensayo completo para compararlo con el siguiente bajo las mismas condiciones.
     completedSummary = summary;
     completedCenter = center;
     completedBand = band;

@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.control;
 
 import org.firstinspires.ftc.teamcode.constants.PanelsConfig.ShooterConfig;
 
-/** One gate opening per held trigger. The encoder measures wheel speed, never piece count. */
+/** Controla una ráfaga por pulsación sostenida. Usa el encoder para medir la velocidad de la rueda. */
 public final class BurstFeed {
   public enum State {
     IDLE, WAITING, OPENING, FEEDING, RECOVERING, REARM
@@ -21,6 +21,7 @@ public final class BurstFeed {
     double pauseBand = ShooterConfig.feedPauseBandPercent;
     double stableSeconds = ShooterConfig.feedStableSeconds;
     double openSeconds = ShooterConfig.topeOpenSeconds;
+    // Una pausa del loop invalida la estabilidad que se había acumulado con muestras anteriores.
     boolean samplingGap = Double.isFinite(lastSample)
         && (now < lastSample || now - lastSample > MAX_SAMPLE_INTERVAL_SECONDS);
     lastSample = now;
@@ -36,6 +37,7 @@ public final class BurstFeed {
     if (valid && error <= readyBand && !reverse && !Double.isFinite(readySince)) readySince = now;
     boolean settled = valid && error <= readyBand && now - readySince >= stableSeconds;
 
+    // Soltar el gatillo limpia el rearme. Con el tope abierto, perder una condición cancela la ráfaga.
     if (!requested) return state = State.IDLE;
     if (reverse || state == State.REARM || (gateOpen() && (samplingGap || !valid || !gateReady))) {
       return state = State.REARM;
@@ -45,10 +47,12 @@ public final class BurstFeed {
     switch (state) {
       case IDLE:
       case WAITING:
+        // Abre solo después de mantener la velocidad en banda durante el tiempo configurado.
         if (!settled) return state = State.WAITING;
         openUntil = now + openSeconds;
         return state = State.OPENING;
       case OPENING:
+        // Espera el recorrido del servo y vuelve a comprobar la velocidad antes de empujar piezas.
         if (now >= openUntil && settled) return state = State.FEEDING;
         return state;
       case FEEDING:
@@ -57,7 +61,7 @@ public final class BurstFeed {
         }
         return state;
       case RECOVERING:
-        // Even if the operator changes the setting, resume only at a stable speed.
+        // El tope sigue abierto durante la pausa. Alimenta de nuevo cuando la rueda se estabiliza.
         if (settled) return state = State.FEEDING;
         return state;
       default:

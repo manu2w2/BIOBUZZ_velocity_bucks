@@ -7,9 +7,8 @@ import com.seattlesolvers.solverslib.controller.PController;
 import com.seattlesolvers.solverslib.hardware.motors.Motor;
 import com.seattlesolvers.solverslib.hardware.motors.MotorEx;
 import org.firstinspires.ftc.teamcode.constants.PanelsConfig.TurretConfig;
-import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 
-/** Relative encoder position uses the physical center as its reference. */
+/** Control de posición con encoder relativo al centro físico de la torreta. */
 public class TurretSubsystem extends SubsystemBase {
   private final MotorEx motor;
   private final PController controller = new PController(0);
@@ -25,7 +24,7 @@ public class TurretSubsystem extends SubsystemBase {
   private boolean inverted;
 
   public TurretSubsystem(HardwareMap hardwareMap) {
-    motor = new MotorEx(hardwareMap, RobotConstants.TURRET_MOTOR);
+    motor = new MotorEx(hardwareMap, TurretConfig.motorName);
     motor.motor.setPower(0);
     motor.setInverted(TurretConfig.inverted);
     motor.motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
@@ -33,7 +32,7 @@ public class TurretSubsystem extends SubsystemBase {
     motor.setZeroPowerBehavior(Motor.ZeroPowerBehavior.BRAKE);
   }
 
-  /** Call only after physically positioning the stopped turret at its known center. */
+  /** Con la torreta detenida y centrada a mano, guarda su posición actual como 0°. */
   public boolean confirmCenter() {
     stop();
     calibrated = false;
@@ -53,7 +52,7 @@ public class TurretSubsystem extends SubsystemBase {
     return true;
   }
 
-  /** Target in turret degrees from the calibrated center; unreachable targets are rejected. */
+  /** Acepta un ángulo en grados dentro del recorrido calibrado. */
   public boolean setTargetDegrees(double angle) {
     if (!isCalibrationValid() || !Double.isFinite(angle) || angle < minAngle || angle > maxAngle) {
       stop();
@@ -70,7 +69,7 @@ public class TurretSubsystem extends SubsystemBase {
     return true;
   }
 
-  /** Applies output using the same encoder sample that was used for aiming. */
+  /** Usa la misma muestra del encoder que utilizó el comando de apuntado. */
   public boolean update() {
     return update(TurretConfig.maxPower);
   }
@@ -86,6 +85,7 @@ public class TurretSubsystem extends SubsystemBase {
     output = controller.calculate(currentDegrees);
     double limit = Math.min(powerLimit, TurretConfig.maxPower);
     output = Math.max(-limit, Math.min(limit, output));
+    // Corta dentro de la tolerancia. En un extremo solo permite regresar al recorrido.
     if (Math.abs(targetDegrees - currentDegrees) <= TurretConfig.toleranceDegrees
         || (currentDegrees <= minAngle && output < 0)
         || (currentDegrees >= maxAngle && output > 0)) output = 0;
@@ -114,6 +114,7 @@ public class TurretSubsystem extends SubsystemBase {
     return output;
   }
 
+  /** Un cambio en la geometría o el sentido exige volver a capturar el centro. */
   private boolean isCalibrationValid() {
     double configuredTicks = TurretConfig.ticksPerTurn();
     if (calibrated && (!validGeometry(configuredTicks) || configuredTicks != ticksPerTurn

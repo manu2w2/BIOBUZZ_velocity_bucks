@@ -4,6 +4,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
 
+/** Aplica dos posiciones calibradas, por ejemplo reposo y apertura del tope de disparo. */
 public class TwoPositionServoSubsystem extends SubsystemBase {
   private final String hardwareName;
   private final Servo servo;
@@ -19,6 +20,7 @@ public class TwoPositionServoSubsystem extends SubsystemBase {
     this.activePosition = activePosition;
     calibrated = isValidPosition(restPosition) && isValidPosition(activePosition)
         && restPosition != activePosition;
+    // El coordinador puede bloquear la alimentación si falta el servo o sus posiciones no son válidas.
     servo = calibrated ? hardwareMap.tryGet(Servo.class, hardwareName) : null;
   }
 
