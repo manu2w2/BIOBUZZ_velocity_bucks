@@ -27,7 +27,7 @@ public class RobotConstants {
   public static final double TOPE_REST_POSITION = 0.5;
   public static final double TOPE_ACTIVE_POSITION = 0.2;
 
-  public static final String POLLEN_SERVO = "pollenServo";
+  public static final String POLLEN_SERVO = "servo2";
 
   // Motor del shooter en el Hardware Map.
   public static final String SHOOTER_MOTOR = "shooterMotor";
