@@ -77,41 +77,56 @@ public final class TurretAimCommand extends CommandBase {
     double now = clock.getAsDouble();
     double gap = now - lastSample;
     lastSample = now;
-    // Tanto un ciclo atrasado como una lectura lenta pueden dejar una pose demasiado vieja para apuntar.
-    if (sample == null || gap > maxGap || gap < 0 || pinpointMs > maxGap * 1000) {
-      stopAiming("Pose de Pinpoint invalida o vencida");
+    if (sample == null) {
+      stopAiming("Sin pose de Pinpoint (" + pinpoint.status() + ")");
       return;
     }
-    if (!validConfig() || !turret.sampleAngle()) {
-      stopAiming("Revisar cero, tiempos y configuracion de apuntado");
+    if (pinpointMs > maxGap * 1000) {
+      stopAiming("Lectura de Pinpoint lenta");
+      return;
+    }
+    if (!validConfig()) {
+      stopAiming("Revisar CELL, desfase, velocidades y tiempos");
+      return;
+    }
+    if (!turret.sampleAngle() || !turret.isControlConfigured()) {
+      stopAiming("Revisar cero, Kp, potencia y tolerancia");
       return;
     }
     angle = turret.getCurrentDegrees();
     sideChanged = aim.selectSide(sample.y);
     // La alineación acumulada para una CELL no autoriza el disparo hacia otra.
-    if (sideChanged) alignedSince = Double.NaN;
+    // Una pose fresca permite corregir tras una pausa, pero no recuperar la estabilidad anterior.
+    if (sideChanged || gap > maxGap || gap < 0) alignedSince = Double.NaN;
     if (aim.side() == null) {
       stopAiming("Fuera de lado definido: cruzar el margen");
       return;
     }
-    if (Math.hypot(sample.vx, sample.vy) > maxSpeed || Math.abs(sample.turnRate) > maxTurn) {
-      stopAiming("Chasis fuera del rango de velocidad");
+    solution = aim.solve(sample.x, sample.y, sample.heading + zero, sample.vx, sample.vy, leadSec);
+    if (solution == null) {
+      stopAiming("Sin angulo valido hacia la CELL");
       return;
     }
-    solution = aim.solve(sample.x, sample.y, sample.heading + zero, sample.vx, sample.vy, leadSec);
-    if (solution == null || !turret.setTargetDegrees(solution.angle)) {
+    if (!turret.setTargetDegrees(solution.angle)) {
       stopAiming("Objetivo fuera del recorrido de torreta");
       return;
     }
-    // Exige permanecer dentro de la tolerancia durante todo el intervalo de alineación.
-    if (turret.update()) {
+    boolean aligned = turret.update();
+    boolean movingTooFast = Math.hypot(sample.vx, sample.vy) > maxSpeed
+        || Math.abs(sample.turnRate) > maxTurn;
+    if (aligned && !movingTooFast) {
       if (Double.isNaN(alignedSince)) alignedSince = now;
     } else {
       alignedSince = Double.NaN;
     }
     ready = now - alignedSince >= stableSec;
-    status = ready ? "Alineada" : "Alineando";
+    if (movingTooFast) status = "Siguiendo; disparo bloqueado por velocidad o giro";
+    else if (ready) status = "Alineada para disparo";
+    else status = aligned ? "Estabilizando apuntado" : "Corrigiendo angulo";
   }
+
+  public double maxSpeed() { return maxSpeed; }
+  public double maxTurn() { return maxTurn; }
 
   private boolean validConfig() {
     return aim.validConfig() && Double.isFinite(zero) && Double.isFinite(leadSec)
@@ -129,6 +144,10 @@ public final class TurretAimCommand extends CommandBase {
   public boolean ready() { return ready; }
   public boolean sideChanged() { return sideChanged; }
   public Side side() { return aim.side(); }
+  public double distanceToCellInches() {
+    if (sample == null || pinpointMs > maxGap * 1000) return Double.NaN;
+    return aim.distanceToCellInches(sample.x, sample.y);
+  }
   public String status() { return status; }
   public Sample sample() { return sample; }
   public Solution solution() { return solution; }

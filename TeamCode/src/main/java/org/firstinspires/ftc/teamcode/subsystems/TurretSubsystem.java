@@ -3,7 +3,6 @@ package org.firstinspires.ftc.teamcode.subsystems;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
-import com.seattlesolvers.solverslib.controller.PController;
 import com.seattlesolvers.solverslib.hardware.motors.Motor;
 import com.seattlesolvers.solverslib.hardware.motors.MotorEx;
 import org.firstinspires.ftc.teamcode.constants.PanelsConfig.TurretConfig;
@@ -11,7 +10,6 @@ import org.firstinspires.ftc.teamcode.constants.PanelsConfig.TurretConfig;
 /** Control de posición con encoder relativo al centro físico de la torreta. */
 public class TurretSubsystem extends SubsystemBase {
   private final MotorEx motor;
-  private final PController controller = new PController(0);
   private boolean calibrated;
   private boolean hasTarget;
   private int centerTicks;
@@ -75,29 +73,27 @@ public class TurretSubsystem extends SubsystemBase {
   }
 
   public boolean update(double powerLimit) {
-    if (!isCalibrationValid() || !validControl() || !hasTarget
+    if (!isCalibrationValid() || !isControlConfigured() || !hasTarget
         || !Double.isFinite(powerLimit) || powerLimit <= 0) {
       stop();
       return false;
     }
-    controller.setP(TurretConfig.positionKp);
-    controller.setSetPoint(targetDegrees);
-    output = controller.calculate(currentDegrees);
+    double error = targetDegrees - currentDegrees;
+    output = TurretConfig.positionKp * error;
     double limit = Math.min(powerLimit, TurretConfig.maxPower);
     output = Math.max(-limit, Math.min(limit, output));
-    // Corta dentro de la tolerancia. En un extremo solo permite regresar al recorrido.
-    if (Math.abs(targetDegrees - currentDegrees) <= TurretConfig.toleranceDegrees
+    // Sigue corrigiendo dentro de la tolerancia de tiro hasta el medio tick del encoder.
+    if (Math.abs(error) <= 180.0 / ticksPerTurn
         || (currentDegrees <= minAngle && output < 0)
         || (currentDegrees >= maxAngle && output > 0)) output = 0;
     motor.set(output);
     return currentDegrees >= minAngle && currentDegrees <= maxAngle
-        && Math.abs(targetDegrees - currentDegrees) <= TurretConfig.toleranceDegrees;
+        && Math.abs(error) <= TurretConfig.toleranceDegrees;
   }
 
   public void stop() {
     hasTarget = false;
     output = 0;
-    controller.reset();
     motor.set(0);
   }
 
@@ -136,7 +132,7 @@ public class TurretSubsystem extends SubsystemBase {
         && Double.isFinite(TurretConfig.maxAngleDegrees) && TurretConfig.maxAngleDegrees > 0;
   }
 
-  private boolean validControl() {
+  public boolean isControlConfigured() {
     return Double.isFinite(TurretConfig.positionKp) && TurretConfig.positionKp > 0
         && Double.isFinite(TurretConfig.toleranceDegrees) && TurretConfig.toleranceDegrees >= 0
         && Double.isFinite(TurretConfig.maxPower) && TurretConfig.maxPower > 0

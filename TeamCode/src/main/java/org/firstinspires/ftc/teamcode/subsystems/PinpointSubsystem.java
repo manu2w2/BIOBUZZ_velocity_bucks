@@ -53,6 +53,9 @@ public class PinpointSubsystem extends SubsystemBase {
     return pinpoint.getDeviceStatus();
   }
 
+  public int encoderX() { return pinpoint.getEncoderX(); }
+  public int encoderY() { return pinpoint.getEncoderY(); }
+
   /** Lee pose y velocidades de una sola actualización del sensor. */
   public Sample readSample() {
     Pose2D pose = readPose();

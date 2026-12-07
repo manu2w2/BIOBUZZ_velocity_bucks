@@ -115,7 +115,9 @@ public class ShooterSubsystem extends SubsystemBase {
       if (now - lowSpeedSince >= 1_500_000_000L) {
         motionFault = true;
         valid = false;
-        fault = "Sin avance del shooter: apagar para rearmar";
+        fault = measuredRpm < -0.10 * targetRpm
+            ? "Giro del shooter negativo: revisar sentido y apagar para rearmar"
+            : "Sin avance del shooter: apagar para rearmar";
         disableOutput();
         return;
       }

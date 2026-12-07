@@ -31,6 +31,7 @@ public class TurretAimCommandTest {
   @Before public void setup() {
     TurretConfig.compensateMotion = false;
     when(turret.sampleAngle()).thenReturn(true);
+    when(turret.isControlConfigured()).thenReturn(true);
     when(turret.setTargetDegrees(anyDouble())).thenReturn(true);
     when(turret.update()).thenReturn(true);
     start();
@@ -62,7 +63,7 @@ public class TurretAimCommandTest {
     verify(turret).stop();
   }
 
-  @Test public void invalidPoseTooMuchSpeedAndLoopGapStopTheTurret() {
+  @Test public void invalidPoseStopsAndFreshPoseAfterGapRestartsTracking() {
     tick(0, sample(64, 0));
     tick(.10, sample(64, 0));
     tick(.20, sample(64, 0));
@@ -71,10 +72,34 @@ public class TurretAimCommandTest {
     tick(.30, null);
     assertFalse(command.ready());
     verify(turret).stop();
-    tick(.40, sample(64, 100));
+    tick(.40, sample(64, 0));
     tick(.65, sample(64, 0));
-    verify(turret, times(3)).stop();
-    verify(turret, never()).update();
+    verify(turret, times(1)).stop();
+    verify(turret, times(2)).update();
+    assertFalse(command.ready());
+  }
+
+  @Test public void tracksEachPoseWhileMovingButOnlyPermitsFeedingAfterSlowingDown() {
+    double bearing = Math.toDegrees(Math.atan2(55.48 - 64, 59.26 - 22));
+    clearInvocations(turret);
+    tick(0, new Sample(22, 64, 5, 0, 0, 90));
+    assertEquals(bearing - 5, command.solution().angle, 1e-9);
+    verify(turret).setTargetDegrees(command.solution().angle);
+    assertFalse(command.ready());
+    tick(.10, new Sample(22, 64, 15, 0, 0, 90));
+    assertEquals(bearing - 15, command.solution().angle, 1e-9);
+    assertFalse(command.ready());
+    tick(.20, new Sample(24, 64, 15, 100, 0, 0));
+    assertEquals(Math.toDegrees(Math.atan2(55.48 - 64, 59.26 - 24)) - 15,
+        command.solution().angle, 1e-9);
+    assertFalse(command.ready());
+    tick(.30, sample(64, 0));
+    tick(.40, sample(64, 0));
+    assertFalse(command.ready());
+    tick(.50, sample(64, 0));
+    assertTrue(command.ready());
+    verify(turret, times(6)).update();
+    verify(turret, never()).stop();
   }
 
   @Test public void rejectsAnUnreachableAngleWithoutDrivingTheMotor() {

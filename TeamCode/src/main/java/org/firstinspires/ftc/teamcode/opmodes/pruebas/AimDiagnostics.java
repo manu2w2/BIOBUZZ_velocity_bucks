@@ -4,6 +4,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.teamcode.constants.PanelsConfig.OdometryAimConfig;
 import org.firstinspires.ftc.teamcode.constants.PanelsConfig.TurretConfig;
 import org.firstinspires.ftc.teamcode.control.MovingShotAim;
 import org.firstinspires.ftc.teamcode.control.MovingShotAim.Solution;
@@ -21,6 +22,7 @@ public final class AimDiagnostics extends OpMode {
   private int tickSign;
   private double ticksPerTurn;
   private double leadSec;
+  private boolean compensated, turretInverted, podXReversed, podYReversed;
   private long previousLoop;
 
   @Override
@@ -30,13 +32,17 @@ public final class AimDiagnostics extends OpMode {
     blue = new MovingShotAim(false);
     ticksPerTurn = TurretConfig.ticksPerTurn();
     leadSec = MovingShotAim.measuredLeadSeconds();
+    compensated = TurretConfig.compensateMotion;
+    turretInverted = TurretConfig.inverted;
+    podXReversed = OdometryAimConfig.reverseX;
+    podYReversed = OdometryAimConfig.reverseY;
     try {
       turret = hardwareMap.tryGet(DcMotor.class, TurretConfig.motorName);
       if (turret != null) {
         zeroTicks = turret.getCurrentPosition();
         boolean reversed = turret.getDirection() == DcMotor.Direction.REVERSE;
-        // Report the sign TeleOp would see without changing the SDK motor direction.
-        tickSign = reversed == TurretConfig.inverted ? 1 : -1;
+        // Muestra el signo que usaría TeleOp sin modificar la dirección del motor.
+        tickSign = reversed == turretInverted ? 1 : -1;
       }
     } catch (RuntimeException unavailable) {
       turret = null;
@@ -68,12 +74,19 @@ public final class AimDiagnostics extends OpMode {
 
   private void showDiagnostics() {
     long now = System.nanoTime();
+    telemetry.addData("Inversion en INIT", "Torreta %s / pod X %s / pod Y %s",
+        turretInverted ? "SI" : "NO", podXReversed ? "SI" : "NO", podYReversed ? "SI" : "NO");
+    telemetry.addLine("A mano: adelante = pod X sube. Izquierda = pod Y sube. Sin girar.");
+    telemetry.addLine("Si baja, cambia reverseX o reverseY en Panels y vuelve a INIT.");
+    telemetry.addLine("Girar a la izquierda = rumbo sube. Torreta a la izquierda = angulo sube.");
     if (previousLoop != 0) {
       telemetry.addData("Ciclo (ms)", "%.1f", (now - previousLoop) * 1e-6);
     }
     previousLoop = now;
     double turretAngle = showTurret();
-    telemetry.addData("Horizonte (s)", Double.isFinite(leadSec) ? leadSec : "Falta el tiempo de salida o vuelo");
+    telemetry.addData("Modo de aim", !compensated ? "Nominal"
+        : Double.isFinite(leadSec) ? "Compensado" : "Bloqueado: faltan tiempos de salida o vuelo");
+    if (Double.isFinite(leadSec)) telemetry.addData("Demora + vuelo", "%.3f s", leadSec);
     Sample pose = readPinpoint();
     if (pose != null) {
       telemetry.addData("Pedro X / Y / rumbo", "%.2f / %.2f pulg / %.1f grados",
@@ -83,6 +96,9 @@ public final class AimDiagnostics extends OpMode {
           pose.vx, pose.vy, pose.turnRate);
       telemetry.addData("Velocidad del chasis", "%.2f / %.2f pulg/s; giro %.1f / %.1f grados/s",
           speed, TurretConfig.maxSpeedIps, Math.abs(pose.turnRate), TurretConfig.maxTurnDps);
+      telemetry.addData("Limite para disparar",
+          speed > TurretConfig.maxSpeedIps || Math.abs(pose.turnRate) > TurretConfig.maxTurnDps
+              ? "Excedido. La torreta sigue apuntando" : "Chasis dentro del limite");
       showAim("Rojo", red, pose, turretAngle);
       showAim("Azul", blue, pose, turretAngle);
     }
@@ -99,6 +115,8 @@ public final class AimDiagnostics extends OpMode {
       Sample pose = pinpoint.readSample();
       telemetry.addData("Pinpoint", pose != null ? "Pose lista" : "Sin pose valida");
       telemetry.addData("Estado del sensor", pinpoint.status());
+      if (pose != null) telemetry.addData("Cuentas pod X / pod Y", "%+d / %+d",
+          pinpoint.encoderX(), pinpoint.encoderY());
       telemetry.addData("Lectura Pinpoint (ms)", "%.1f", (System.nanoTime() - started) * 1e-6);
       return pose;
     } catch (RuntimeException unavailable) {
@@ -130,6 +148,10 @@ public final class AimDiagnostics extends OpMode {
       return;
     }
     aim.selectSide(pose.y);
+    if (aim.side() != null) {
+      telemetry.addData(alliance + " CELL / distancia", "%s / %.1f pulg",
+          aim.side(), aim.distanceToCellInches(pose.x, pose.y));
+    }
     double heading = pose.heading + TurretConfig.zeroHeadingDeg;
     // Calcula primero la referencia estática para comparar el ángulo con y sin compensación.
     Solution nominal = aim.solve(pose.x, pose.y, heading, 0, 0, 0);
@@ -137,22 +159,21 @@ public final class AimDiagnostics extends OpMode {
       telemetry.addData(alliance, aim.side() == null ? "Esperando salir del margen" : "Sin angulo valido");
       return;
     }
-    telemetry.addData(alliance + " CELL / angulo nominal", "%s / %.1f grados",
-        aim.side(), nominal.angle);
+    telemetry.addData(alliance + " angulo nominal", "%.1f grados", nominal.angle);
     Solution lead = Double.isFinite(leadSec)
         ? aim.solve(pose.x, pose.y, heading, pose.vx, pose.vy, leadSec) : null;
     if (lead != null) {
-      double correction = AngleUnit.normalizeDegrees(lead.angle - nominal.angle);
-      telemetry.addData(alliance + " virtual X/Y", "%.2f / %.2f pulg", lead.x, lead.y);
-      telemetry.addData(alliance + " angulo / correccion", "%.1f / %+.1f grados", lead.angle, correction);
+      telemetry.addData(alliance + " compensado", "%+.1f grados (cambio %+.1f) | X %.1f / Y %.1f pulg",
+          lead.angle, AngleUnit.normalizeDegrees(lead.angle - nominal.angle), lead.x, lead.y);
     }
-    boolean compensated = TurretConfig.compensateMotion && lead != null;
+    if (compensated && lead == null) return;
     double target = compensated ? lead.angle : nominal.angle;
     boolean reachable = target >= TurretConfig.minAngleDegrees && target <= TurretConfig.maxAngleDegrees;
-    String label = alliance + (compensated ? " compensado" : " nominal");
-    telemetry.addData(label + " recorrido", reachable ? "Dentro" : "Fuera");
+    telemetry.addData(alliance + " recorrido", reachable ? "Dentro del recorrido"
+        : "Fuera del recorrido: gira el chasis");
     if (Double.isFinite(turretAngle)) {
-      telemetry.addData(label + " error", "%+.1f grados", target - turretAngle);
+      telemetry.addData(alliance + " error", "%+.1f grados (banda +/-%.1f)",
+          target - turretAngle, TurretConfig.toleranceDegrees);
     }
   }
 }

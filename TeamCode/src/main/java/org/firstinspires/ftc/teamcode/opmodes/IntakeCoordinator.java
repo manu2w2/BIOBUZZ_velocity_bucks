@@ -38,7 +38,7 @@ final class IntakeCoordinator {
   }
 
   void update(double now, boolean toggle, boolean reverse, boolean requested, boolean aimReady,
-      boolean sideChanged, ShooterSubsystem shooter) {
+      ShooterSubsystem shooter) {
     // Guarda el estado de recolección para retomarlo después de soltar el gatillo.
     if (toggle && !toggleWasPressed && !reverse && !requested) {
       collectionEnabled = !collectionEnabled;
@@ -46,11 +46,10 @@ final class IntakeCoordinator {
     toggleWasPressed = toggle;
     double feedIntake = ShooterConfig.feedIntakePower;
     double feedTransfer = ShooterConfig.feedTransferPower;
-    // El cambio de CELL invalida la solicitud anterior hasta que el piloto vuelva a accionar el gatillo.
-    if (requested && sideChanged) burst.requireRelease();
+    boolean feedPowerValid = validPower(feedIntake, feedTransfer);
     BurstFeed.State state = burst.update(now, requested, reverse, aimReady && now >= closeUntil,
         shooter.isActive() && shooter.validReading(), shooter.getVelocityTicksPerSecond(),
-        shooter.getTargetTicksPerSecond(), tope.available() && validPower(feedIntake, feedTransfer));
+        shooter.getTargetTicksPerSecond(), tope.available() && feedPowerValid);
 
     boolean nextGateOpen = burst.gateOpen();
     // Detén ambos motores mientras el servo cambia de posición. El cierre también demora la reversa.
@@ -84,7 +83,22 @@ final class IntakeCoordinator {
       status = "Recogiendo";
     } else {
       stopMotors();
-      status = state.name();
+      switch (state) {
+        case WAITING:
+          if (!tope.available()) status = "Tope no disponible";
+          else if (!feedPowerValid) status = "Revisar potencias de alimentacion";
+          else if (!aimReady) status = "Esperando permiso de apuntado";
+          else status = burst.speedStatus();
+          break;
+        case OPENING:
+          status = "Tope abriendo / " + burst.speedStatus();
+          break;
+        case RECOVERING:
+          status = "Pausa de alimentacion / " + burst.speedStatus();
+          break;
+        default:
+          status = "En espera";
+      }
     }
   }
 

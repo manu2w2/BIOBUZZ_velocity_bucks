@@ -8,6 +8,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.teamcode.commands.TurretAimCommand;
+import org.firstinspires.ftc.teamcode.constants.PanelsConfig.OdometryAimConfig;
 import org.firstinspires.ftc.teamcode.constants.PanelsConfig.PollenServoConfig;
 import org.firstinspires.ftc.teamcode.constants.PanelsConfig.ShooterConfig;
 import org.firstinspires.ftc.teamcode.constants.PanelsConfig.TurretConfig;
@@ -59,6 +60,7 @@ public abstract class TeleOpMain extends CommandOpMode {
   @Override
   public void initialize() {
     reset();
+    telemetry.setMsTransmissionInterval((int) (TELEMETRY_INTERVAL_SECONDS * 1000));
     controls = new TeleOpControls(gamepad1);
     initializeSubsystems();
     initializeTurretAndPinpoint();
@@ -91,7 +93,7 @@ public abstract class TeleOpMain extends CommandOpMode {
     try {
       pinpointSubsystem = new PinpointSubsystem(hardwareMap);
     } catch (RuntimeException missingPinpoint) {
-      telemetry.addData("Pinpoint", "Revisar Hardware Map y configuracion");
+      pinpointSubsystem = null;
     }
     if (assistEnabled && pinpointSubsystem != null && turretSubsystem != null
         && turretSubsystem.isCalibrated()) {
@@ -105,7 +107,8 @@ public abstract class TeleOpMain extends CommandOpMode {
     if (pinpointSubsystem != null) {
       try {
         telemetry.addData("Pinpoint", pinpointSubsystem.readPose() == null
-            ? "Calibrando: mantener robot inmovil" : "Pose inicial lista");
+            ? "Esperando pose (" + pinpointSubsystem.status() + "). Mantener chasis quieto"
+            : "Pose inicial lista");
       } catch (RuntimeException e) {
         telemetry.addData("Pinpoint", "Error de lectura");
       }
@@ -115,6 +118,10 @@ public abstract class TeleOpMain extends CommandOpMode {
 
   private void showInitializationStatus() {
     telemetry.addData("Torreta", turretStatus);
+    if (pinpointSubsystem == null) telemetry.addData("Pinpoint", "Revisar Hardware Map y configuracion");
+    telemetry.addData("Inversion al iniciar", "Torreta %s / pod X %s / pod Y %s",
+        TurretConfig.inverted ? "SI" : "NO", OdometryAimConfig.reverseX ? "SI" : "NO",
+        OdometryAimConfig.reverseY ? "SI" : "NO");
     telemetry.addData("Apuntado", !assistEnabled ? "Manual con chasis"
         : turretAim != null ? "Asistencia habilitada" : "Asistencia bloqueada");
     telemetry.addData("Tope", topeSubsystem.getStatus());
@@ -160,8 +167,7 @@ public abstract class TeleOpMain extends CommandOpMode {
       aimReady = !assistEnabled || turretAim != null && turretAim.ready();
       double feedStart = seconds();
       intake.update(feedStart, controls.toggleIntakePressed(), controls.reverseIntakeHeld(),
-          controls.fireRequested(), aimReady, turretAim != null && turretAim.sideChanged(),
-          shooterSubsystem);
+          controls.fireRequested(), aimReady, shooterSubsystem);
       feedMs = (seconds() - feedStart) * 1000;
       if (controls.togglePollenServoPressed()) {
         pollenServoLowered = !pollenServoLowered;
@@ -198,8 +204,7 @@ public abstract class TeleOpMain extends CommandOpMode {
     if (!benchPanels) return;
     double panelsStart = seconds();
     // Mide desde la primera orden de avance del transfer y conserva la misma ráfaga en las pausas de RPM.
-    burstStarted = intake.transferPower() > 0 && intake.gateOpen()
-        || burstStarted && intake.gateOpen();
+    burstStarted = intake.gateOpen() && (intake.transferPower() != 0 || burstStarted);
     double speed = shooterSubsystem.validReading() ? shooterSubsystem.getVelocityTicksPerSecond() : Double.NaN;
     shot.sample(now, burstStarted, speed, shooterSubsystem.getTargetTicksPerSecond(),
         ShooterConfig.settlingBandPercent,
@@ -227,20 +232,26 @@ public abstract class TeleOpMain extends CommandOpMode {
 
   private void showRunningStatus() {
     telemetry.addData("Alianza", isRedAlliance() ? "Roja" : "Azul");
-    telemetry.addData("Torreta", turretStatus);
+    telemetry.addData("Disparo", intake.status());
+    telemetry.addData("Gatillo izquierdo", "%.0f%% / %s",
+        100 * controls.fireTriggerPosition(), controls.fireStatus());
     showAimStatus();
-    telemetry.addData("Shooter configurado (ticks/s)", ShooterConfig.SHOOTER_TARGET_TICKS_PER_SECOND);
-    telemetry.addData("Shooter objetivo (ticks/s)", shooterSubsystem.getTargetTicksPerSecond());
-    telemetry.addData("Shooter velocidad (ticks/s)", shooterSubsystem.getVelocityTicksPerSecond());
-    telemetry.addData("Shooter objetivo (RPM)", shooterSubsystem.getTargetRpm());
-    telemetry.addData("Shooter velocidad (RPM)", shooterSubsystem.getVelocityRpm());
+    if (shooterSubsystem.isActive() && shooterSubsystem.validReading()) {
+      telemetry.addData("Shooter RPM actual / meta", "%.0f / %.0f (%+.1f%%, banda +/-%.1f%%)",
+          shooterSubsystem.getVelocityRpm(), shooterSubsystem.getTargetRpm(),
+          100 * (shooterSubsystem.getVelocityRpm() / shooterSubsystem.getTargetRpm() - 1),
+          ShooterConfig.feedReadyBandPercent);
+    } else {
+      telemetry.addData("Shooter", shooterSubsystem.isActive() ? "Lectura invalida"
+          : controls.fireRequested() ? "Sin consigna: revisar SHOOTER_TARGET_TICKS_PER_SECOND" : "Apagado");
+    }
     if (!shooterSubsystem.fault().isEmpty()) telemetry.addData("Shooter sensor", shooterSubsystem.fault());
-    telemetry.addData("Shooter potencia", shooterSubsystem.getOutputPower());
-    telemetry.addData("Intake / Transfer", intake.status());
-    telemetry.addData("Tope", topeSubsystem.getStatus());
+    telemetry.addData("Tope", topeSubsystem.available()
+        ? (intake.gateOpen() ? "Orden de apertura" : "Orden de cierre") : topeSubsystem.getStatus());
+    telemetry.addData("Potencia shooter / intake / transfer", "%.2f / %+.2f / %+.2f",
+        shooterSubsystem.getOutputPower(), intake.intakePower(), intake.transferPower());
     telemetry.addData("Servo de polen (Y mando 1)", pollenServo.available()
         ? (pollenServoLowered ? "Abajo" : "Arriba") : pollenServo.getStatus());
-    telemetry.addData("Potencia maxima chasis", RobotConstants.DRIVE_MAX_POWER);
     telemetry.addData("Ciclo p50 / p95 / p99 / max", "%.0f / %.0f / %.0f / %.1f ms",
         loopTiming.percentile(0.50), loopTiming.percentile(0.95),
         loopTiming.percentile(0.99), loopTiming.maximum());
@@ -250,19 +261,40 @@ public abstract class TeleOpMain extends CommandOpMode {
   private void showAimStatus() {
     if (turretAim == null) {
       telemetry.addData("Apuntado", assistEnabled ? "Asistencia bloqueada" : "Manual con chasis");
+      if (assistEnabled) telemetry.addData("Bloqueo de apuntado",
+          pinpointSubsystem == null ? "Pinpoint no disponible: revisar Hardware Map" : turretStatus);
       return;
     }
     telemetry.addData("Apuntado", turretAim.status());
-    telemetry.addData("CELL", turretAim.side());
+    if (turretAim.side() == null) {
+      telemetry.addData("CELL objetivo", "Esperando seleccion");
+    } else {
+      double distance = turretAim.distanceToCellInches();
+      String alliance = isRedAlliance() ? "Roja" : "Azul";
+      if (Double.isFinite(distance)) {
+        telemetry.addData("CELL objetivo / distancia", "%s %s / %.1f pulg",
+            alliance, turretAim.side(), distance);
+      } else {
+        telemetry.addData("CELL objetivo / distancia", "%s %s / sin pose", alliance, turretAim.side());
+      }
+    }
     if (turretAim.solution() != null) {
-      telemetry.addData("Torreta actual / objetivo", "%.1f / %.1f grados",
-          turretAim.angle(), turretAim.solution().angle);
+      double target = turretAim.solution().angle;
+      telemetry.addData("Torreta actual / meta", "%+.1f / %+.1f grados",
+          turretAim.angle(), target);
+      telemetry.addData("Error / potencia torreta", "%+.1f grados (banda +/-%.1f) / %+.2f",
+          target - turretAim.angle(), TurretConfig.toleranceDegrees, turretSubsystem.getOutput());
     }
     Sample sample = turretAim.sample();
+    if (sample != null) {
+      telemetry.addData("Chasis / maximo para disparar", "%.1f / %.1f pulg/s | %+.1f / %.1f grados/s",
+          Math.hypot(sample.vx, sample.vy), turretAim.maxSpeed(), sample.turnRate, turretAim.maxTurn());
+    }
     if (benchPanels && sample != null) {
       telemetry.addData("Pinpoint X / Y / rumbo", "%.1f / %.1f pulg / %.1f grados",
           sample.x, sample.y, sample.heading);
       telemetry.addData("Pinpoint vX / vY", "%.1f / %.1f pulg/s", sample.vx, sample.vy);
+      telemetry.addData("Lectura Pinpoint", "%.1f ms", turretAim.pinpointMs());
     }
   }
 

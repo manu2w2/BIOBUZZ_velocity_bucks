@@ -40,4 +40,22 @@ public class TurretSubsystemTest {
       TurretConfig.motorName = originalMotorName;
     }
   }
+
+  @Test public void continuesCorrectingInsideTheFiringTolerance() {
+    DcMotor hardware = mock(DcMotor.class);
+    try (MockedConstruction<MotorEx> motors = mockConstruction(MotorEx.class,
+        (motor, context) -> motor.motor = hardware)) {
+      TurretSubsystem turret = new TurretSubsystem(mock(HardwareMap.class));
+      MotorEx motor = motors.constructed().get(0);
+      assertTrue(turret.confirmCenter());
+      assertTrue(turret.sampleAngle());
+      assertTrue(turret.setTargetDegrees(0.75));
+      assertTrue(turret.update());
+      assertTrue(turret.getOutput() > 0);
+      verify(motor).set(doubleThat(power -> power > 0));
+      assertTrue(turret.setTargetDegrees(0.1));
+      assertTrue(turret.update());
+      assertEquals(0, turret.getOutput(), 0);
+    }
+  }
 }

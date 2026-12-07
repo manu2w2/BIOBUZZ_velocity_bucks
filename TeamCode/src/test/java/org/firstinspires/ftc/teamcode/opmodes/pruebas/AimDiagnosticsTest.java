@@ -48,10 +48,12 @@ public class AimDiagnosticsTest {
       verify(sensor).finishInitialization();
       verify(opMode.telemetry).addData("Encoder actual / cero (ticks)", "%d / %d", 330, 318);
       verify(opMode.telemetry, times(2)).addData("Pinpoint", "Pose lista");
-      verify(opMode.telemetry, times(2)).addData(eq("Rojo CELL / angulo nominal"),
-          eq("%s / %.1f grados"), eq(Side.PUBLICO), anyDouble());
-      verify(opMode.telemetry, times(2)).addData(eq("Azul CELL / angulo nominal"),
-          eq("%s / %.1f grados"), eq(Side.PUBLICO), anyDouble());
+      verify(opMode.telemetry, times(2)).addData("Rojo CELL / distancia",
+          "%s / %.1f pulg", Side.PUBLICO, Math.hypot(59.26 - 22, 55.48 - 64));
+      verify(opMode.telemetry, times(2)).addData("Azul CELL / distancia",
+          "%s / %.1f pulg", Side.PUBLICO, Math.hypot(84.76 - 22, 55.48 - 64));
+      verify(opMode.telemetry, times(2)).addData(eq("Rojo angulo nominal"), eq("%.1f grados"), anyDouble());
+      verify(opMode.telemetry, times(2)).addData(eq("Azul angulo nominal"), eq("%.1f grados"), anyDouble());
       verify(opMode.hardwareMap, only()).tryGet(DcMotor.class, RobotConstants.TURRET_MOTOR);
       verify(turret, times(3)).getCurrentPosition();
       verify(turret).getDirection();

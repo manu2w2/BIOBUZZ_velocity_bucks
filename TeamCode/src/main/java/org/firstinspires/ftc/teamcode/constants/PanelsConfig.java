@@ -34,7 +34,7 @@ public final class PanelsConfig {
     public static volatile boolean benchPanels = false;
 
     // Abrir con velocidad estable. Si se habilita la recuperación, la banda de pausa es más amplia.
-    public static volatile double feedReadyBandPercent = 3.0;
+    public static volatile double feedReadyBandPercent = 5.0;
     public static volatile double feedPauseBandPercent = 6.0;
     public static volatile double feedStableSeconds = 0.20;
     // Tiempo de recorrido del servo antes de arrancar o volver a habilitar los motores de alimentación.
@@ -53,7 +53,7 @@ public final class PanelsConfig {
 
     // Nombre en el Hardware Map y sentido del motor. Aplicar antes de INIT.
     public static volatile String motorName = RobotConstants.TURRET_MOTOR;
-    public static volatile boolean inverted = false;
+    public static volatile boolean inverted = true; // Provisional, verificar el giro físico.
     // Encoder del motor, dos reducciones en serie y dientes de la transmisión final.
     public static volatile double motorTicksPerRevolution = 28.0;
     public static volatile double gearboxRatio3 = 2.89;
@@ -62,18 +62,19 @@ public final class PanelsConfig {
     public static volatile double turretGearTeeth = 100.0;
 
     // Recorrido provisional desde el centro físico. Verificar la holgura de los cables antes de moverla.
-    public static volatile double minAngleDegrees = -90.0;
-    public static volatile double maxAngleDegrees = 90.0;
+    public static volatile double minAngleDegrees = -180.0;
+    public static volatile double maxAngleDegrees = 180.0;
     // Se ajustan en vivo la potencia por grado de error, la tolerancia en grados y el límite de potencia [0, 1].
-    public static volatile double positionKp = 0.01;
-    public static volatile double toleranceDegrees = 2.0;
-    public static volatile double maxPower = 0.5;
+    public static volatile double positionKp = 0.1;
+    public static volatile double toleranceDegrees = 1;
+    public static volatile double maxPower = 0.7;
+    public static volatile double centerTestMaxPower = 0.20; // Solo para la prueba de centro.
 
     // La asistencia y la compensación se eligen antes de INIT.
     public static volatile boolean aimEnabled = true;
     public static volatile boolean compensateMotion = false;
     public static volatile double zeroHeadingDeg = 0; // Desfase entre rumbo del chasis y shooter al centro.
-    // Límites de movimiento del chasis para aceptar una solución de apuntado.
+    // Límites del chasis para permitir el disparo. La torreta sigue corrigiendo al rebasarlos.
     public static volatile double maxSpeedIps = 12;
     public static volatile double maxTurnDps = 25;
     public static volatile double aimStableSec = 0.15; // Alineación continua antes de permitir el disparo.
@@ -101,10 +102,11 @@ public final class PanelsConfig {
     public static double yPodOffsetMm = -174.705;
     public static boolean reverseX = false;
     public static boolean reverseY = false;
-    // Posición y rumbo del pivote al iniciar. Se aplican una vez que Pinpoint termina de calibrar.
-    public static double initialXInches = 0;
-    public static double initialYInches = 0;
-    public static double initialHeadingDegrees = 0;
+    // Esquina roja del lado de puntuación, con el intake hacia el campo.
+    // El pivote queda a 13 / 2 pulgadas de la pared lateral y a 13.83 / 2 de la trasera.
+    public static double initialXInches = 6.5;
+    public static double initialYInches = 137.085;
+    public static double initialHeadingDegrees = -90;
 
     // Coordenadas X/Y de cada CELL en pulgadas. El origen de Pedro queda a la izquierda del público.
     // El apuntado toma una copia al pulsar INIT. Public y Scoring indican el lado del campo.

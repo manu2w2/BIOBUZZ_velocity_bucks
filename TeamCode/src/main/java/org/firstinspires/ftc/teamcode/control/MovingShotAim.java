@@ -48,6 +48,14 @@ public final class MovingShotAim {
     return side;
   }
 
+  /** Distancia horizontal en pulgadas a la CELL física seleccionada. */
+  public double distanceToCellInches(double x, double y) {
+    if (side == null) return Double.NaN;
+    double cellX = side == Side.PUBLICO ? publicX : scoringX;
+    double cellY = side == Side.PUBLICO ? publicY : scoringY;
+    return Math.hypot(cellX - x, cellY - y);
+  }
+
   /** Horizonte de compensación desde el primer avance hasta que la pieza llega a la CELL. */
   public static double measuredLeadSeconds() {
     double feed = TurretConfig.feedDelaySec;

@@ -17,6 +17,7 @@ public class MovingShotAimTest {
     MovingShotAim blue = new MovingShotAim(false);
     assertFalse(red.selectSide(72));
     assertNull(red.side());
+    assertTrue(Double.isNaN(red.distanceToCellInches(22, 72)));
     assertNull(red.solve(0, 0, 0, 0, 0, 1));
 
     assertFalse(red.selectSide(64));
@@ -25,6 +26,7 @@ public class MovingShotAimTest {
     assertEquals(84.76, blue.solve(122, 64, 0, 0, 0, 1).x, EPS);
     assertEquals(55.48, red.solve(22, 64, 0, 0, 0, 1).y, EPS);
     assertEquals(55.48, blue.solve(122, 64, 0, 0, 0, 1).y, EPS);
+    assertEquals(5, red.distanceToCellInches(56.26, 59.48), EPS);
     assertFalse(red.selectSide(73));
     assertEquals(Side.PUBLICO, red.side());
 
@@ -32,6 +34,7 @@ public class MovingShotAimTest {
     assertTrue(blue.selectSide(80));
     assertEquals(88.52, red.solve(22, 80, 0, 0, 0, 1).y, EPS);
     assertEquals(88.52, blue.solve(122, 80, 0, 0, 0, 1).y, EPS);
+    assertEquals(5, blue.distanceToCellInches(81.76, 84.52), EPS);
     assertFalse(red.selectSide(71));
     assertEquals(Side.PUNTUACION, red.side());
     assertTrue(red.selectSide(64));
@@ -51,6 +54,7 @@ public class MovingShotAimTest {
     assertEquals(-left.angle, right.angle, EPS);
     assertEquals(still.angle, radial.angle, EPS);
     assertEquals(54.26, radial.x, EPS);
+    assertEquals(still.x - 22, aim.distanceToCellInches(22, 55.48), EPS);
   }
 
   @Test public void usesTheChassisHeadingAndWrapsAcross180Degrees() {

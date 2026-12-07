@@ -43,13 +43,14 @@ Estos nombres reflejan el código, no una inspección física. Los cuatro motore
 | `OPENING` | Manda la apertura y mantiene parados intake y transfer durante `topeOpenSeconds`. Aun después de ese tiempo, espera a que el shooter esté estable antes de alimentar. |
 | `FEEDING` | Mueve intake y transfer a sus potencias de alimentación. Ambas empiezan en 0.50. |
 | `RECOVERING` | Si se habilitó la pausa y el error de velocidad rebasa su banda, detiene ambos motores con el tope abierto. Reanuda al recuperar la estabilidad. |
-| `REARM` | Cierra el tope y espera que el piloto suelte el gatillo. Se activa por reversa o cambio de CELL con el gatillo sostenido. Con el tope abierto, también se activa si se pierde una lectura válida o el permiso de apuntado, o si pasan más de 0.15 s entre muestras. |
+
+El tope cierra si cambia la CELL, se pierde el permiso de apuntado o una lectura válida, se activa la reversa o pasan más de 0.15 s entre muestras. Con LT sostenido, vuelve a abrir cuando las condiciones se recuperan y termina el recorrido de cierre. Al soltar LT se cancela la solicitud.
 
 Al soltar el gatillo, el coordinador entra en reposo, manda cerrar el tope y espera el tiempo de cierre antes de retomar la recogida o permitir la reversa. STOP corta la potencia de los motores y manda cerrar el tope. Una pieza ya enganchada en las ruedas flexibles puede seguir avanzando por inercia. El encoder mide la rueda del shooter y el conteo de piezas se verifica por observación en taller.
 
 El tope usa `servo1`. Los valores de `TOPE_REST_POSITION` y `TOPE_ACTIVE_POSITION` son 0.50 y 0.20. Comprueba las posiciones con **Prueba de Servo** y mide cuánto tarda en recorrerlas. `topeOpenSeconds` y `topeCloseSeconds` dan 0.20 s para abrir y 0.40 s para cerrar.
 
-La banda inicial es ±3 % durante 0.20 s. `pauseFeedForRecovery` está apagado al inicio. Activarlo en taller permite pausar intake y transfer cuando el error supera ±6 % y retomar al recuperar la banda de inicio. Para comparar una tanda continua con una tanda con pausas, usa el mismo objetivo y batería.
+La banda inicial es ±5 % durante 0.20 s. `pauseFeedForRecovery` está apagado al inicio. Activarlo en taller permite pausar intake y transfer cuando el error supera ±6 % y retomar al recuperar la banda de inicio. Para comparar una tanda continua con una tanda con pausas, usa el mismo objetivo y batería.
 
 El shooter está configurado para un REV HD Hex con encoder, 28 cuentas por vuelta de la rueda y transmisión 1:1. Configurar `shooterMotor` con el tipo y reducción correctos en el Robot Controller. El objetivo inicial de ambos TeleOp es `PanelsConfig.ShooterConfig.SHOOTER_TARGET_TICKS_PER_SECOND` (1160 ticks/s, aproximadamente 2486 RPM). El límite configurado de objetivo es 4650 RPM. La velocidad alcanzable debe medirse en el robot. La rueda sigue girando por inercia al cortar potencia (`FLOAT`).
 

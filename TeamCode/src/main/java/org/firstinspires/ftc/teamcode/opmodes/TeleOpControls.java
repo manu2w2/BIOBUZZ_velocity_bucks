@@ -68,6 +68,15 @@ final class TeleOpControls {
     return fireRequested;
   }
 
+  String fireStatus() {
+    if (!fireTriggerArmed) return "Suelta LT para habilitar";
+    return fireRequested ? "Solicitud activa" : "Manten LT al 50% o mas";
+  }
+
+  double fireTriggerPosition() {
+    return driverGamepad.left_trigger;
+  }
+
   private boolean fireTriggerHeld() {
     return driverGamepad.left_trigger >= FIRE_TRIGGER_THRESHOLD;
   }
