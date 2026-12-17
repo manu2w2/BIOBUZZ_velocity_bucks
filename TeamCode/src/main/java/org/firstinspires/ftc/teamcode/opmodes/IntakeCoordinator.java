@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode.opmodes;
 
 import org.firstinspires.ftc.teamcode.constants.PanelsConfig.ShooterConfig;
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
-import org.firstinspires.ftc.teamcode.control.BurstFeed;
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem;
@@ -13,10 +12,10 @@ final class IntakeCoordinator {
   private final IntakeSubsystem intake;
   private final TransferSubsystem transfer;
   private final TwoPositionServoSubsystem tope;
-  private final BurstFeed burst = new BurstFeed();
   private boolean toggleWasPressed;
   private boolean collectionEnabled;
   private boolean gateOpen;
+  private double openUntil;
   private double closeUntil;
   private double intakePower;
   private double transferPower;
@@ -32,13 +31,13 @@ final class IntakeCoordinator {
   void start(double now, boolean togglePressed) {
     toggleWasPressed = togglePressed;
     collectionEnabled = false;
+    gateOpen = false;
     stopMotors();
     tope.setActive(false);
     closeUntil = now + closeSeconds();
   }
 
-  void update(double now, boolean toggle, boolean reverse, boolean requested, boolean aimReady,
-      ShooterSubsystem shooter) {
+  void update(double now, boolean toggle, boolean reverse, boolean requested, ShooterSubsystem shooter) {
     // Guarda el estado de recolección para retomarlo después de soltar el gatillo.
     if (toggle && !toggleWasPressed && !reverse && !requested) {
       collectionEnabled = !collectionEnabled;
@@ -47,20 +46,30 @@ final class IntakeCoordinator {
     double feedIntake = ShooterConfig.feedIntakePower;
     double feedTransfer = ShooterConfig.feedTransferPower;
     boolean feedPowerValid = validPower(feedIntake, feedTransfer);
-    BurstFeed.State state = burst.update(now, requested, reverse, aimReady && now >= closeUntil,
-        shooter.isActive() && shooter.validReading(), shooter.getVelocityTicksPerSecond(),
-        shooter.getTargetTicksPerSecond(), tope.available() && feedPowerValid);
+    boolean shooterReady = shooter.isActive() && shooter.validReading();
+    boolean topeAvailable = tope.available();
+    boolean nextGateOpen = requested && !reverse && shooterReady && topeAvailable && feedPowerValid;
 
-    boolean nextGateOpen = burst.gateOpen();
-    // Detén ambos motores mientras el servo cambia de posición. El cierre también demora la reversa.
-    if (!gateOpen && nextGateOpen) stopMotors();
+    // Corta la alimentación antes de cerrar el tope y espera el cierre para recoger o invertir.
     if (gateOpen && !nextGateOpen) {
       stopMotors();
       closeUntil = now + closeSeconds();
+    } else if (!gateOpen && nextGateOpen) {
+      stopMotors();
+      double seconds = ShooterConfig.topeOpenSeconds;
+      openUntil = now + (seconds > 0 && seconds <= 3 ? seconds : 0.20);
     }
     gateOpen = nextGateOpen;
     tope.setActive(gateOpen);
-    if (now < closeUntil) {
+    if (gateOpen && now < openUntil) {
+      status = "Abriendo tope";
+    } else if (gateOpen) {
+      intake.feed(feedIntake);
+      transfer.feed(feedTransfer);
+      intakePower = RobotConstants.INTAKE_FORWARD_SIGN * feedIntake;
+      transferPower = RobotConstants.TRANSFER_FORWARD_SIGN * feedTransfer;
+      status = "Alimentando";
+    } else if (now < closeUntil) {
       stopMotors();
       status = "Cerrando tope";
     } else if (reverse) {
@@ -69,12 +78,6 @@ final class IntakeCoordinator {
       intakePower = -RobotConstants.INTAKE_FORWARD_SIGN * RobotConstants.INTAKE_POWER;
       transferPower = -RobotConstants.TRANSFER_FORWARD_SIGN * RobotConstants.INTAKE_POWER;
       status = "Reversa";
-    } else if (state == BurstFeed.State.FEEDING) {
-      intake.feed(feedIntake);
-      transfer.feed(feedTransfer);
-      intakePower = RobotConstants.INTAKE_FORWARD_SIGN * feedIntake;
-      transferPower = RobotConstants.TRANSFER_FORWARD_SIGN * feedTransfer;
-      status = "Alimentando";
     } else if (!requested && collectionEnabled) {
       intake.intake();
       transfer.collect();
@@ -83,22 +86,10 @@ final class IntakeCoordinator {
       status = "Recogiendo";
     } else {
       stopMotors();
-      switch (state) {
-        case WAITING:
-          if (!tope.available()) status = "Tope no disponible";
-          else if (!feedPowerValid) status = "Revisar potencias de alimentacion";
-          else if (!aimReady) status = "Esperando permiso de apuntado";
-          else status = burst.speedStatus();
-          break;
-        case OPENING:
-          status = "Tope abriendo / " + burst.speedStatus();
-          break;
-        case RECOVERING:
-          status = "Pausa de alimentacion / " + burst.speedStatus();
-          break;
-        default:
-          status = "En espera";
-      }
+      if (!requested) status = "En espera";
+      else if (!topeAvailable) status = "Tope no disponible";
+      else if (!feedPowerValid) status = "Revisar potencias de alimentacion";
+      else status = "Shooter sin consigna o lectura valida";
     }
   }
 

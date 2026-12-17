@@ -178,7 +178,7 @@ public class ShooterTuning extends OpMode {
 
   private void startStep(double now) {
     // Ensaya al 80 %, 100 % y 120 % del objetivo central con las mismas ganancias.
-    double velocity = center * (0.8 + index * 0.2);
+    long velocity = Math.round(center * (0.8 + index * 0.2));
     lastVelocity = shooter.getVelocityTicksPerSecond();
     step = new ShooterStepMetrics(now, velocity, band, lastVelocity, atPowerLimit());
     stepStart = now;

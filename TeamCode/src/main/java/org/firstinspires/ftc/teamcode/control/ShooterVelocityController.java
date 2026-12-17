@@ -34,10 +34,14 @@ public class ShooterVelocityController {
 
     // FF estima el esfuerzo para la consigna, P corrige el error y D amortigua la aceleración medida.
     double error = target - speed;
-    ffVolts = ShooterConfig.kS + ShooterConfig.kV * target;
     pVolts = ShooterConfig.kP * error;
     dVolts = -ShooterConfig.kD * filteredAccel;
-    return ffVolts + pVolts + dVolts;
+    return calculateFeedforwardVolts(target) + pVolts + dVolts;
+  }
+
+  public double calculateFeedforwardVolts(double target) {
+    ffVolts = ShooterConfig.kS + ShooterConfig.kV * target;
+    return ffVolts;
   }
 
   public void reset() {

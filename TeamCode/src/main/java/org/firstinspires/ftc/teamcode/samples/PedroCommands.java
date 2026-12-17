@@ -17,6 +17,7 @@ import com.seattlesolvers.solverslib.pedroCommand.TurnToCommand;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
+import org.firstinspires.ftc.teamcode.constants.PanelsConfig.OdometryAimConfig;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 
 /**
@@ -26,11 +27,10 @@ import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 @com.qualcomm.robotcore.eventloop.opmode.Disabled
 @Autonomous
 public class PedroCommands extends CommandOpMode {
+    private static final double FIELD_CENTER = OdometryAimConfig.FIELD_SIZE_INCHES / 2;
     Follower follower;
 
-    Pose pose = new Pose(
-            72, 72, Math.toRadians(90)
-    );
+    Pose pose = new Pose(FIELD_CENTER, FIELD_CENTER, Math.toRadians(90));
 
     Path path;
 

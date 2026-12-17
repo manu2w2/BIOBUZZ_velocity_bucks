@@ -23,6 +23,7 @@ public final class TurretAimCommand extends CommandBase {
   private final double stableSec = TurretConfig.aimStableSec;
   private final double maxGap = TurretConfig.maxPoseGapSec;
   private final double leadSec = TurretConfig.compensateMotion ? MovingShotAim.measuredLeadSeconds() : 0;
+  private double headingTrimDegrees;
   private double lastSample = Double.NaN;
   private double alignedSince = Double.NaN;
   private boolean ready;
@@ -95,14 +96,16 @@ public final class TurretAimCommand extends CommandBase {
     }
     angle = turret.getCurrentDegrees();
     sideChanged = aim.selectSide(sample.y);
-    // La alineación acumulada para una CELL no autoriza el disparo hacia otra.
+    // Cada CELL requiere su propio intervalo de alineación para indicar estabilidad.
     // Una pose fresca permite corregir tras una pausa, pero no recuperar la estabilidad anterior.
     if (sideChanged || gap > maxGap || gap < 0) alignedSince = Double.NaN;
     if (aim.side() == null) {
       stopAiming("Fuera de lado definido: cruzar el margen");
       return;
     }
-    solution = aim.solve(sample.x, sample.y, sample.heading + zero, sample.vx, sample.vy, leadSec);
+    // El solver resta el rumbo de referencia, así que restar el ajuste al cero suma al objetivo.
+    solution = aim.solve(sample.x, sample.y, sample.heading, zero - headingTrimDegrees,
+        sample.vx, sample.vy, leadSec);
     if (solution == null) {
       stopAiming("Sin angulo valido hacia la CELL");
       return;
@@ -120,13 +123,21 @@ public final class TurretAimCommand extends CommandBase {
       alignedSince = Double.NaN;
     }
     ready = now - alignedSince >= stableSec;
-    if (movingTooFast) status = "Siguiendo; disparo bloqueado por velocidad o giro";
-    else if (ready) status = "Alineada para disparo";
+    if (movingTooFast) status = "Siguiendo; chasis supera el limite de estabilidad";
+    else if (ready) status = "Apuntado estable";
     else status = aligned ? "Estabilizando apuntado" : "Corrigiendo angulo";
   }
 
   public double maxSpeed() { return maxSpeed; }
   public double maxTurn() { return maxTurn; }
+
+  public void adjustHeadingDegrees(double delta) {
+    headingTrimDegrees += delta;
+    alignedSince = Double.NaN;
+    ready = false;
+  }
+
+  public double headingTrimDegrees() { return headingTrimDegrees; }
 
   private boolean validConfig() {
     return aim.validConfig() && Double.isFinite(zero) && Double.isFinite(leadSec)
@@ -144,9 +155,11 @@ public final class TurretAimCommand extends CommandBase {
   public boolean ready() { return ready; }
   public boolean sideChanged() { return sideChanged; }
   public Side side() { return aim.side(); }
+  public double cellX() { return aim.cellX(); }
+  public double cellY() { return aim.cellY(); }
   public double distanceToCellInches() {
     if (sample == null || pinpointMs > maxGap * 1000) return Double.NaN;
-    return aim.distanceToCellInches(sample.x, sample.y);
+    return aim.distanceToCellInches(sample.x, sample.y, sample.heading);
   }
   public String status() { return status; }
   public Sample sample() { return sample; }

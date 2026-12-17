@@ -1,7 +1,5 @@
 package org.firstinspires.ftc.teamcode.opmodes.pruebas;
 
-import static org.mockito.ArgumentMatchers.anyDouble;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.only;
@@ -15,7 +13,6 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
-import org.firstinspires.ftc.teamcode.control.MovingShotAim.Side;
 import org.firstinspires.ftc.teamcode.subsystems.PinpointSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.PinpointSubsystem.Sample;
 import org.junit.Test;
@@ -33,7 +30,7 @@ public class AimDiagnosticsTest {
     when(turret.getDirection()).thenReturn(DcMotor.Direction.FORWARD);
 
     try (MockedConstruction<PinpointSubsystem> sensors = mockConstruction(PinpointSubsystem.class,
-        (sensor, context) -> when(sensor.readSample()).thenReturn(new Sample(22, 64, 0, 0, 0, 0)))) {
+        (sensor, context) -> when(sensor.readSample()).thenReturn(new Sample(20.75, 62.75, 0, 0, 0, 0)))) {
       opMode.init();
       opMode.init_loop();
       opMode.start();
@@ -46,14 +43,14 @@ public class AimDiagnosticsTest {
       PinpointSubsystem sensor = sensors.constructed().get(0);
       verify(sensor, times(2)).readSample();
       verify(sensor).finishInitialization();
-      verify(opMode.telemetry).addData("Encoder actual / cero (ticks)", "%d / %d", 330, 318);
-      verify(opMode.telemetry, times(2)).addData("Pinpoint", "Pose lista");
-      verify(opMode.telemetry, times(2)).addData("Rojo CELL / distancia",
-          "%s / %.1f pulg", Side.PUBLICO, Math.hypot(59.26 - 22, 55.48 - 64));
-      verify(opMode.telemetry, times(2)).addData("Azul CELL / distancia",
-          "%s / %.1f pulg", Side.PUBLICO, Math.hypot(84.76 - 22, 55.48 - 64));
-      verify(opMode.telemetry, times(2)).addData(eq("Rojo angulo nominal"), eq("%.1f grados"), anyDouble());
-      verify(opMode.telemetry, times(2)).addData(eq("Azul angulo nominal"), eq("%.1f grados"), anyDouble());
+      verify(opMode.telemetry).setDisplayFormat(Telemetry.DisplayFormat.MONOSPACE);
+      verify(opMode.telemetry).addLine("Encoder / cero (tick)  | 330 / 318");
+      verify(opMode.telemetry, times(2)).addLine("Pinpoint               | Pose lista");
+      verify(opMode.telemetry, times(2)).addLine("CELL             | X (in) | Y (in) | Dist in");
+      verify(opMode.telemetry, times(2)).addLine("Roja PUBLICO     |  58.01 |  54.23 |   37.39");
+      verify(opMode.telemetry, times(2)).addLine("Azul PUBLICO     |  83.51 |  54.23 |   62.49");
+      verify(opMode.telemetry, times(2)).addLine("Roja angulo nominal    | 166.8 grados");
+      verify(opMode.telemetry, times(2)).addLine("Azul angulo nominal    | 172.2 grados");
       verify(opMode.hardwareMap, only()).tryGet(DcMotor.class, RobotConstants.TURRET_MOTOR);
       verify(turret, times(3)).getCurrentPosition();
       verify(turret).getDirection();

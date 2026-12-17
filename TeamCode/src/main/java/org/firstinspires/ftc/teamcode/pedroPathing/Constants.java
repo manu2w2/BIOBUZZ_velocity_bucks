@@ -21,16 +21,15 @@ import org.firstinspires.ftc.teamcode.constants.PanelsConfig.OdometryAimConfig;
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 
 /**
- * Pedro Pathing 3.0 constants. The values below are placeholders: run the AutoTune procedures in
- * {@link Tuning} (see https://pedropathing.com/docs/pathing/tuning) and paste the generated configs here.
- * If you use a different drivetrain or localizer, swap the config classes and {@link #createFollower} to match.
+ * Configuración de Pedro Pathing 3 para el tren motriz y el Pinpoint compartidos con TeleOp.
+ * Calibra Foresight con {@link Tuning} antes de usar el seguidor en cancha.
  */
 public class Constants {
     public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
-        c.frontLeftName.set("lf");
-        c.backLeftName.set("lr");
-        c.frontRightName.set("rf");
-        c.backRightName.set("rr");
+        c.frontLeftName.set(RobotConstants.FRONT_LEFT_MOTOR);
+        c.backLeftName.set(RobotConstants.BACK_LEFT_MOTOR);
+        c.frontRightName.set(RobotConstants.FRONT_RIGHT_MOTOR);
+        c.backRightName.set(RobotConstants.BACK_RIGHT_MOTOR);
 
         c.frontLeftDirection.set(DcMotorSimple.Direction.REVERSE);
         c.backLeftDirection.set(DcMotorSimple.Direction.REVERSE);
@@ -54,6 +53,7 @@ public class Constants {
         });
     }
 
+    // Valores de ejemplo hasta completar AutoTune con el robot armado.
     public static ForesightConfig foresightConfig = new ForesightConfig(c -> {
         // The end constraints (timeoutConstraint etc.) that decide when FollowPathCommand and HoldPointCommand finish
         // also go here, see https://pedropathing.com/docs/pathing/reference/endconstraints

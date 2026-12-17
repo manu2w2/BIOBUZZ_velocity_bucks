@@ -27,17 +27,20 @@ public class PinpointSubsystem extends SubsystemBase {
 
   private final GoBildaPinpointDriver pinpoint;
   private final Pose2D initialPose;
+  private final double xPodOffsetMm;
+  private final double yPodOffsetMm;
   private boolean poseInitialized;
   private boolean initializationClosed;
 
   public PinpointSubsystem(HardwareMap hardwareMap) {
-    if (!Double.isFinite(OdometryAimConfig.xPodOffsetMm)
-        || !Double.isFinite(OdometryAimConfig.yPodOffsetMm)) {
+    xPodOffsetMm = OdometryAimConfig.xPodOffsetMm;
+    yPodOffsetMm = OdometryAimConfig.yPodOffsetMm;
+    if (!Double.isFinite(xPodOffsetMm) || !Double.isFinite(yPodOffsetMm)) {
       throw new IllegalArgumentException("Configuracion de Pinpoint invalida");
     }
     initialPose = OdometryAimConfig.initialPose();
     pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, RobotConstants.PINPOINT_ODOMETRY);
-    pinpoint.setOffsets(OdometryAimConfig.xPodOffsetMm, OdometryAimConfig.yPodOffsetMm, DistanceUnit.MM);
+    pinpoint.setOffsets(xPodOffsetMm, yPodOffsetMm, DistanceUnit.MM);
     pinpoint.setEncoderResolution(OdometryAimConfig.POD_TYPE);
     pinpoint.setEncoderDirections(OdometryAimConfig.xPodDirection(), OdometryAimConfig.yPodDirection());
     // Mantener el robot inmóvil durante la calibración de la IMU hasta que el sensor esté READY.
@@ -55,6 +58,8 @@ public class PinpointSubsystem extends SubsystemBase {
 
   public int encoderX() { return pinpoint.getEncoderX(); }
   public int encoderY() { return pinpoint.getEncoderY(); }
+  public double xPodOffsetMm() { return xPodOffsetMm; }
+  public double yPodOffsetMm() { return yPodOffsetMm; }
 
   /** Lee pose y velocidades de una sola actualización del sensor. */
   public Sample readSample() {

@@ -3,8 +3,8 @@ package org.firstinspires.ftc.teamcode.opmodes;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyDouble;
-import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -15,83 +15,115 @@ import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.TwoPositionServoSubsystem;
+import org.junit.Before;
 import org.junit.Test;
+import org.mockito.InOrder;
 
 public class IntakeCoordinatorTest {
-  @Test public void stableRpmAndAimOpenTheGateAndAimLossPausesBothMotors() {
-    IntakeSubsystem intake = mock(IntakeSubsystem.class);
-    TransferSubsystem transfer = mock(TransferSubsystem.class);
-    TwoPositionServoSubsystem gate = mock(TwoPositionServoSubsystem.class);
-    ShooterSubsystem shooter = mock(ShooterSubsystem.class);
+  private final IntakeSubsystem intake = mock(IntakeSubsystem.class);
+  private final TransferSubsystem transfer = mock(TransferSubsystem.class);
+  private final TwoPositionServoSubsystem gate = mock(TwoPositionServoSubsystem.class);
+  private final ShooterSubsystem shooter = mock(ShooterSubsystem.class);
+  private final IntakeCoordinator coordinator = new IntakeCoordinator(intake, transfer, gate);
+
+  @Before public void start() {
     when(gate.available()).thenReturn(true);
     when(shooter.isActive()).thenReturn(true);
     when(shooter.validReading()).thenReturn(true);
-    when(shooter.getVelocityTicksPerSecond()).thenReturn(1160.0);
-    when(shooter.getTargetTicksPerSecond()).thenReturn(1160.0);
-    IntakeCoordinator coordinator = new IntakeCoordinator(intake, transfer, gate);
     coordinator.start(0, false);
+  }
 
-    for (double now : new double[]{.10, .20, .30, .41}) {
-      coordinator.update(now, false, false, true, false, shooter);
-      assertFalse(coordinator.gateOpen());
+  @Test public void waitsForTheConfiguredOpeningTimeEvenWithTheWheelBelowTarget() {
+    when(shooter.getVelocityTicksPerSecond()).thenReturn(0.0);
+    when(shooter.getTargetTicksPerSecond()).thenReturn(1160);
+
+    double previous = ShooterConfig.topeOpenSeconds;
+    try {
+      ShooterConfig.topeOpenSeconds = .35;
+      coordinator.update(.01, false, false, true, shooter);
+      assertTrue(coordinator.gateOpen());
+      verify(gate).setActive(true);
+      coordinator.update(.35, false, false, true, shooter);
+      verify(intake, never()).feed(anyDouble());
+      verify(transfer, never()).feed(anyDouble());
+
+      coordinator.update(.37, false, false, true, shooter);
+      verify(intake).feed(ShooterConfig.feedIntakePower);
+      verify(transfer).feed(ShooterConfig.feedTransferPower);
+    } finally {
+      ShooterConfig.topeOpenSeconds = previous;
     }
-    coordinator.update(.50, false, false, true, true, shooter);
-    assertTrue(coordinator.gateOpen());
-    coordinator.update(.61, false, false, true, true, shooter);
+  }
+
+  @Test public void stopsActiveCollectionBeforeOpeningAndRestoresItAfterClosing() {
+    coordinator.update(.50, true, false, false, shooter);
+    verify(intake).intake();
+    verify(transfer).collect();
+    clearInvocations(intake, transfer, gate);
+
+    coordinator.update(.60, false, false, true, shooter);
+    InOrder order = inOrder(transfer, intake, gate);
+    order.verify(transfer).stop();
+    order.verify(intake).stop();
+    order.verify(gate).setActive(true);
+    coordinator.update(.79, false, false, true, shooter);
+    verify(intake, never()).intake();
+    verify(transfer, never()).collect();
+    verify(intake, never()).feed(anyDouble());
     verify(transfer, never()).feed(anyDouble());
-    coordinator.update(.71, false, false, true, true, shooter);
+
+    coordinator.update(.81, false, false, true, shooter);
     verify(intake).feed(ShooterConfig.feedIntakePower);
     verify(transfer).feed(ShooterConfig.feedTransferPower);
-
-    clearInvocations(intake, transfer, gate);
-    coordinator.update(.80, false, false, true, false, shooter);
-    assertFalse(coordinator.gateOpen());
-    verify(intake, atLeastOnce()).stop();
-    verify(transfer, atLeastOnce()).stop();
+    coordinator.update(.90, false, false, false, shooter);
     verify(gate).setActive(false);
-    for (double now : new double[]{.91, 1.02, 1.13, 1.19}) {
-      coordinator.update(now, false, false, true, true, shooter);
-      assertFalse(coordinator.gateOpen());
-    }
-    verify(transfer, never()).feed(anyDouble());
-    coordinator.update(1.21, false, false, true, true, shooter);
+    coordinator.update(1.29, false, false, false, shooter);
+    verify(transfer, never()).collect();
+    coordinator.update(1.31, false, false, false, shooter);
+    verify(intake).intake();
+    verify(transfer).collect();
+  }
+
+  @Test public void reverseStopsFeedingAndWaitsForTheGateToClose() {
+    coordinator.update(.50, false, false, true, shooter);
+    coordinator.update(.71, false, false, true, shooter);
+    clearInvocations(gate, intake, transfer);
+
+    coordinator.update(.80, false, true, true, shooter);
+    assertFalse(coordinator.gateOpen());
+    InOrder order = inOrder(transfer, intake, gate);
+    order.verify(transfer).stop();
+    order.verify(intake).stop();
+    order.verify(gate).setActive(false);
+    verify(transfer, never()).outtake();
+    coordinator.update(1.21, false, true, true, shooter);
+    verify(intake).outtake();
+    verify(transfer).outtake();
+
+    coordinator.update(1.22, false, false, true, shooter);
     assertTrue(coordinator.gateOpen());
-    coordinator.update(1.32, false, false, true, true, shooter);
     verify(transfer, never()).feed(anyDouble());
-    coordinator.update(1.43, false, false, true, true, shooter);
+    coordinator.update(1.43, false, false, true, shooter);
     verify(transfer).feed(ShooterConfig.feedTransferPower);
   }
 
-  @Test public void retriesOpeningAfterAimReturnsAndTheGateHasFinishedClosing() {
-    IntakeSubsystem intake = mock(IntakeSubsystem.class);
-    TransferSubsystem transfer = mock(TransferSubsystem.class);
-    TwoPositionServoSubsystem gate = mock(TwoPositionServoSubsystem.class);
-    ShooterSubsystem shooter = mock(ShooterSubsystem.class);
-    when(gate.available()).thenReturn(true);
-    when(shooter.isActive()).thenReturn(true);
-    when(shooter.validReading()).thenReturn(true);
-    when(shooter.getVelocityTicksPerSecond()).thenReturn(1114.0);
-    when(shooter.getTargetTicksPerSecond()).thenReturn(1160.0);
-    IntakeCoordinator coordinator = new IntakeCoordinator(intake, transfer, gate);
-    coordinator.start(0, false);
+  @Test public void invalidShooterReadingStopsFeedingAndReleaseKeepsTheGateClosed() {
+    coordinator.update(.50, false, false, true, shooter);
+    clearInvocations(transfer);
 
-    for (double now : new double[]{.10, .20, .30, .41}) {
-      coordinator.update(now, false, false, true, true, shooter);
-    }
-    assertTrue(coordinator.gateOpen());
-    coordinator.update(.48, false, false, true, false, shooter);
+    when(shooter.validReading()).thenReturn(false);
+    coordinator.update(.60, false, false, true, shooter);
     assertFalse(coordinator.gateOpen());
     verify(transfer, never()).feed(anyDouble());
 
-    for (double now : new double[]{.58, .68, .78, .87}) {
-      coordinator.update(now, false, false, true, true, shooter);
-      assertFalse(coordinator.gateOpen());
-    }
-    coordinator.update(.90, false, false, true, true, shooter);
+    when(shooter.validReading()).thenReturn(true);
+    coordinator.update(.70, false, false, false, shooter);
+    assertFalse(coordinator.gateOpen());
+    coordinator.update(.71, false, false, true, shooter);
     assertTrue(coordinator.gateOpen());
-    coordinator.update(1.01, false, false, true, true, shooter);
+    coordinator.update(.85, false, false, true, shooter);
     verify(transfer, never()).feed(anyDouble());
-    coordinator.update(1.12, false, false, true, true, shooter);
+    coordinator.update(.92, false, false, true, shooter);
     verify(transfer).feed(ShooterConfig.feedTransferPower);
   }
 }
