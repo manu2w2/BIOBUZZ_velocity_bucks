@@ -1,12 +1,12 @@
 package org.firstinspires.ftc.teamcode.control;
 
+import org.firstinspires.ftc.teamcode.constants.PanelsConfig.ShooterConfig;
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
-import org.firstinspires.ftc.teamcode.constants.ShooterConfig;
 
 public class ShooterVelocityController {
-  private double previous = Double.NaN;
-  private double acceleration;
-  public double feedforwardVolts, proportionalVolts, derivativeVolts;
+  private double lastSpeed = Double.NaN;
+  private double filteredAccel;
+  public double ffVolts, pVolts, dVolts;
 
   public static double toRpm(double ticksPerSecond) {
     return ticksPerSecond * 60 / RobotConstants.SHOOTER_TICKS_PER_REVOLUTION;
@@ -16,26 +16,39 @@ public class ShooterVelocityController {
     return rpm * RobotConstants.SHOOTER_TICKS_PER_REVOLUTION / 60;
   }
 
-  public double calculateVolts(double target, double measured, double dt) {
-    if (target <= 0 || !Double.isFinite(target) || !Double.isFinite(measured)) {
+  /** Calcula el voltaje de control a partir de velocidades en ticks/s y un intervalo en segundos. */
+  public double calculateVolts(double target, double speed, double dt) {
+    if (target <= 0 || !Double.isFinite(target) || !Double.isFinite(speed)) {
       reset();
       return 0;
     }
-    if (Double.isFinite(previous) && dt > 0 && dt <= 0.25) {
-      double alpha = dt / (RobotConstants.SHOOTER_DERIVATIVE_FILTER_SECONDS + dt);
-      acceleration += alpha * ((measured - previous) / dt - acceleration);
+    // Filtra ruido del encoder y descarta el término derivativo al arrancar o tras un ciclo largo.
+    if (Double.isFinite(lastSpeed) && dt > 0 && dt <= 0.25) {
+      double accel = (speed - lastSpeed) / dt;
+      double alpha = dt / (RobotConstants.SHOOTER_D_FILTER_SEC + dt);
+      filteredAccel += alpha * (accel - filteredAccel);
     } else {
-      acceleration = 0;
+      filteredAccel = 0;
     }
-    previous = measured;
-    feedforwardVolts = ShooterConfig.kSVolts + ShooterConfig.kVVoltsPerTickPerSecond * target;
-    proportionalVolts = ShooterConfig.kPVoltsPerTickPerSecond * (target - measured);
-    derivativeVolts = -ShooterConfig.kDVoltsPerTickPerSecondSquared * acceleration;
-    return feedforwardVolts + proportionalVolts + derivativeVolts;
+    lastSpeed = speed;
+
+    // FF estima el esfuerzo para la consigna, P corrige el error y D amortigua la aceleración medida.
+    double error = target - speed;
+    pVolts = ShooterConfig.kP * error;
+    dVolts = -ShooterConfig.kD * filteredAccel;
+    return calculateFeedforwardVolts(target) + pVolts + dVolts;
+  }
+
+  public double calculateFeedforwardVolts(double target) {
+    ffVolts = ShooterConfig.kS + ShooterConfig.kV * target;
+    return ffVolts;
   }
 
   public void reset() {
-    previous = Double.NaN;
-    acceleration = feedforwardVolts = proportionalVolts = derivativeVolts = 0;
+    lastSpeed = Double.NaN;
+    filteredAccel = 0;
+    ffVolts = 0;
+    pVolts = 0;
+    dVolts = 0;
   }
 }

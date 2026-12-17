@@ -6,7 +6,7 @@ import static org.mockito.Mockito.*;
 import com.bylazar.telemetry.TelemetryManager;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
-import org.firstinspires.ftc.teamcode.constants.ShooterConfig;
+import org.firstinspires.ftc.teamcode.constants.PanelsConfig.ShooterConfig;
 import org.firstinspires.ftc.teamcode.control.ShooterVelocityController;
 import org.firstinspires.ftc.teamcode.opmodes.ShooterPanels;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
@@ -17,8 +17,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.MockedConstruction;
 
 public class ShooterTuningTest {
-  private final double originalS = ShooterConfig.kSVolts;
-  private final double originalV = ShooterConfig.kVVoltsPerTickPerSecond;
+  private static final double CHARACTERIZATION_TICKS_PER_SECOND_PER_VOLT = 100;
+  private final double originalS = ShooterConfig.kS;
+  private final double originalV = ShooterConfig.kV;
   private final int originalMode = ShooterConfig.testMode;
   private final double originalBand = ShooterConfig.settlingBandPercent;
   private MockedConstruction<ShooterSubsystem> hardware;
@@ -45,8 +46,8 @@ public class ShooterTuningTest {
   @After public void tearDown() {
     ShooterConfig.testMode = originalMode;
     ShooterConfig.settlingBandPercent = originalBand;
-    ShooterConfig.kSVolts = originalS;
-    ShooterConfig.kVVoltsPerTickPerSecond = originalV;
+    ShooterConfig.kS = originalS;
+    ShooterConfig.kV = originalV;
     panels.close();
     hardware.close();
   }
@@ -61,14 +62,14 @@ public class ShooterTuningTest {
     ShooterConfig.testMode = 1;
     loop(0, true, false);
     when(shooter.getEncoderPosition()).thenReturn(1, 2);
-    when(shooter.getVelocityRpm()).thenReturn(30.0);
+    when(shooter.getVelocityTicksPerSecond()).thenReturn(14.0);
     when(shooter.appliedVolts()).thenReturn(0.2);
     loop(0.25, true, false);
     loop(0.5, true, false);
     for (int level = 1; level <= 5; level++) {
       double volts = 0.2 + (ShooterConfig.maxTestVolts - 0.2) * level / 5;
       when(shooter.appliedVolts()).thenReturn(volts);
-      when(shooter.getVelocityRpm()).thenReturn((volts - 0.1) * 200);
+      when(shooter.getVelocityTicksPerSecond()).thenReturn((volts - 0.1) * CHARACTERIZATION_TICKS_PER_SECOND_PER_VOLT);
       loop(level, true, false);
       loop(level + 0.5, true, false);
     }
@@ -77,13 +78,13 @@ public class ShooterTuningTest {
 
   @Test public void discardsProposalWhenSwitchingModesEvenIfAIsPressed() {
     finishCharacterization();
-    when(shooter.getVelocityRpm()).thenReturn(0.0);
+    when(shooter.getVelocityTicksPerSecond()).thenReturn(0.0);
     ShooterConfig.testMode = 2;
     loop(6, false, true);
     ShooterConfig.testMode = 1;
     loop(7, false, false);
     loop(8, false, true);
-    assertEquals(originalV, ShooterConfig.kVVoltsPerTickPerSecond, 0);
+    assertEquals(originalV, ShooterConfig.kV, 0);
     verify(panel, never()).addData("Estado", "kS y kV aplicados");
   }
 
@@ -91,33 +92,33 @@ public class ShooterTuningTest {
     finishCharacterization();
     loop(6, true, true);
     loop(7, false, false);
-    when(shooter.getVelocityRpm()).thenReturn(5.0);
+    when(shooter.getVelocityTicksPerSecond()).thenReturn(7.0 / 3);
     loop(8, false, true);
-    assertEquals(originalV, ShooterConfig.kVVoltsPerTickPerSecond, 0);
-    when(shooter.getVelocityRpm()).thenReturn(0.0);
+    assertEquals(originalV, ShooterConfig.kV, 0);
+    when(shooter.getVelocityTicksPerSecond()).thenReturn(0.0);
     when(shooter.validReading()).thenReturn(false);
     loop(9, false, false);
     loop(10, false, true);
-    assertEquals(originalV, ShooterConfig.kVVoltsPerTickPerSecond, 0);
+    assertEquals(originalV, ShooterConfig.kV, 0);
     when(shooter.validReading()).thenReturn(true);
     loop(11, false, false);
     loop(12, false, true);
-    assertEquals(60.0 / (200 * 28), ShooterConfig.kVVoltsPerTickPerSecond, 1e-9);
+    assertEquals(1.0 / CHARACTERIZATION_TICKS_PER_SECOND_PER_VOLT, ShooterConfig.kV, 1e-9);
     verify(panel).addData("Estado", "kS y kV aplicados");
-    ShooterConfig.kVVoltsPerTickPerSecond = originalV;
+    ShooterConfig.kV = originalV;
     loop(13, false, false);
     loop(14, false, true);
-    assertEquals(originalV, ShooterConfig.kVVoltsPerTickPerSecond, 0);
+    assertEquals(originalV, ShooterConfig.kV, 0);
   }
 
   @Test public void restartingCharacterizationDiscardsItsOlderResult() {
     finishCharacterization();
-    when(shooter.getVelocityRpm()).thenReturn(0.0);
+    when(shooter.getVelocityTicksPerSecond()).thenReturn(0.0);
     loop(6, false, false);
     loop(7, true, false);
     loop(8, false, false);
     loop(9, false, true);
-    assertEquals(originalV, ShooterConfig.kVVoltsPerTickPerSecond, 0);
+    assertEquals(originalV, ShooterConfig.kV, 0);
     verify(panel, never()).addData("Estado", "kS y kV aplicados");
   }
 

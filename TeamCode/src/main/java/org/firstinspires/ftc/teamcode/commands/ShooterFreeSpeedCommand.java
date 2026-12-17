@@ -3,9 +3,9 @@ package org.firstinspires.ftc.teamcode.commands;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.seattlesolvers.solverslib.command.CommandBase;
 import java.util.function.BooleanSupplier;
-import org.firstinspires.ftc.teamcode.control.ShooterVelocityController;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 
+/** Estima la velocidad libre a partir de las cuentas del encoder tras dejar acelerar la rueda. */
 public class ShooterFreeSpeedCommand extends CommandBase {
   private static final double SPIN_UP_SECONDS = 3.0;
   private static final double SAMPLE_SECONDS = 2.0;
@@ -17,7 +17,7 @@ public class ShooterFreeSpeedCommand extends CommandBase {
   private boolean running;
   private double sampleStartSeconds;
   private int sampleStartTicks;
-  private double freeSpeedRpm = Double.NaN;
+  private double freeSpeedTicksPerSecond = Double.NaN;
   private String status = "Mantén X para iniciar";
 
   public ShooterFreeSpeedCommand(ShooterSubsystem shooter, BooleanSupplier testButton) {
@@ -36,7 +36,7 @@ public class ShooterFreeSpeedCommand extends CommandBase {
   public void execute() {
     boolean pressed = testButton.getAsBoolean();
     if (pressed && !wasPressed) {
-      freeSpeedRpm = Double.NaN;
+      freeSpeedTicksPerSecond = Double.NaN;
       sampleStartSeconds = -1;
       shooter.runAtMaxPowerForTest();
       timer.reset();
@@ -51,6 +51,7 @@ public class ShooterFreeSpeedCommand extends CommandBase {
     if (running && !shooter.validReading()) stopTest(shooter.fault());
     if (running) {
       double elapsed = timer.seconds();
+      // Mide solo el tramo posterior a la aceleración inicial para evitar subestimar la velocidad libre.
       if (sampleStartSeconds < 0 && elapsed >= SPIN_UP_SECONDS) {
         sampleStartTicks = shooter.getEncoderPosition();
         sampleStartSeconds = timer.seconds();
@@ -61,7 +62,7 @@ public class ShooterFreeSpeedCommand extends CommandBase {
         if (ticks == 0) {
           stopTest("El encoder no registró movimiento");
         } else {
-          freeSpeedRpm = ShooterVelocityController.toRpm(Math.abs((double) ticks) / seconds);
+          freeSpeedTicksPerSecond = Math.abs((double) ticks) / seconds;
           stopTest("Medición completa");
         }
       }
@@ -79,8 +80,8 @@ public class ShooterFreeSpeedCommand extends CommandBase {
     stopTest("Prueba detenida");
   }
 
-  public double getFreeSpeedRpm() {
-    return freeSpeedRpm;
+  public double getFreeSpeedTicksPerSecond() {
+    return freeSpeedTicksPerSecond;
   }
 
   public String getStatus() {

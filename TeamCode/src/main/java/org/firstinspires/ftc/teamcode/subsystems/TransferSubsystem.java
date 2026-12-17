@@ -6,6 +6,7 @@ import com.seattlesolvers.solverslib.command.SubsystemBase;
 import com.seattlesolvers.solverslib.hardware.motors.Motor;
 import org.firstinspires.ftc.teamcode.constants.RobotConstants;
 
+/** Lleva piezas al tope al recoger y al flywheel cuando el coordinador autoriza alimentar. */
 public class TransferSubsystem extends SubsystemBase {
   private final Motor transferMotor;
 
@@ -18,8 +19,8 @@ public class TransferSubsystem extends SubsystemBase {
     transferMotor.setZeroPowerBehavior(Motor.ZeroPowerBehavior.BRAKE);
   }
 
-  public void feed() {
-    setPower(RobotConstants.TRANSFER_FORWARD_SIGN * RobotConstants.TRANSFER_FEED_POWER);
+  public void feed(double power) {
+    setPower(RobotConstants.TRANSFER_FORWARD_SIGN * power);
   }
 
   public void collect() {

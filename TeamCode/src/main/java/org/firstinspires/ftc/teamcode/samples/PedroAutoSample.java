@@ -24,14 +24,14 @@ public class PedroAutoSample extends CommandOpMode {
     private Follower follower;
     TelemetryData telemetryData = new TelemetryData(telemetry);
 
-    // Poses (headings in degrees)
+    // Field poses in Pedro Pathing Visualizer coordinates (headings in degrees).
     private final PoseFactory p = PoseFactory.degrees();
-    private final Pose startPose = p.of(9, 111, -90);
-    private final Pose scorePose = p.of(16, 128, -45);
-    private final Pose pickup1Pose = p.of(30, 121, 0);
-    private final Pose pickup2Pose = p.of(30, 131, 0);
-    private final Pose pickup3Pose = p.of(45, 128, 90);
-    private final Pose parkPose = p.of(68, 96, -90);
+    private final Pose startPose = p.of(7.75, 109.75, -90);
+    private final Pose scorePose = p.of(14.75, 126.75, -45);
+    private final Pose pickup1Pose = p.of(28.75, 119.75, 0);
+    private final Pose pickup2Pose = p.of(28.75, 129.75, 0);
+    private final Pose pickup3Pose = p.of(43.75, 126.75, 90);
+    private final Pose parkPose = p.of(66.75, 94.75, -90);
 
     // Paths
     private Path scorePreload, grabPickup1, grabPickup2, grabPickup3;
@@ -61,7 +61,7 @@ public class PedroAutoSample extends CommandOpMode {
 
         park = curve(
                 scorePose,
-                p.of(68, 110, 0), // Control point
+                p.of(66.75, 108.75, 0), // Control point
                 parkPose
         ).linear(scorePose, parkPose);
     }

@@ -6,16 +6,20 @@ import com.seattlesolvers.solverslib.gamepad.GamepadKeys.Button;
 
 final class TeleOpControls {
   private static final double FIRE_TRIGGER_THRESHOLD = 0.50;
+  private static final double TURRET_TRIM_STEP_DEGREES = 2.5;
 
-  private final Gamepad driverGamepad;
+  private final Gamepad shooterGamepad;
   private final GamepadEx driver;
   private final GamepadEx operator;
 
   private boolean fireTriggerArmed;
   private boolean fireRequested;
+  private boolean pollenToggleWasHeld;
+  private boolean leftBumperWasHeld;
+  private boolean rightBumperWasHeld;
 
   TeleOpControls(Gamepad gamepad1, Gamepad gamepad2) {
-    driverGamepad = gamepad1;
+    shooterGamepad = gamepad2;
     driver = new GamepadEx(gamepad1);
     operator = new GamepadEx(gamepad2);
   }
@@ -33,26 +37,44 @@ final class TeleOpControls {
   }
 
   boolean toggleShooterPressed() {
-    return driver.getButton(Button.RIGHT_BUMPER);
+    return operator.getButton(Button.RIGHT_BUMPER);
   }
 
   boolean toggleIntakePressed() {
-    return driver.getButton(Button.LEFT_BUMPER);
+    return operator.getButton(Button.LEFT_BUMPER);
   }
 
   boolean reverseIntakeHeld() {
-    return driver.getButton(Button.B);
+    return operator.getButton(Button.B);
   }
 
-  boolean toggleTurretPausePressed() {
-    return driver.getButton(Button.A);
-  }
-
+  /** Si el gatillo ya está presionado en START, espera que el piloto lo suelte para armarlo. */
   void start() {
     fireTriggerArmed = !fireTriggerHeld();
     fireRequested = false;
+    pollenToggleWasHeld = operator.getButton(Button.Y);
+    leftBumperWasHeld = driver.getButton(Button.LEFT_BUMPER);
+    rightBumperWasHeld = driver.getButton(Button.RIGHT_BUMPER);
   }
 
+  double sampleTurretTrimDelta() {
+    boolean left = driver.getButton(Button.LEFT_BUMPER);
+    boolean right = driver.getButton(Button.RIGHT_BUMPER);
+    double increase = right && !rightBumperWasHeld ? TURRET_TRIM_STEP_DEGREES : 0;
+    double decrease = left && !leftBumperWasHeld ? TURRET_TRIM_STEP_DEGREES : 0;
+    leftBumperWasHeld = left;
+    rightBumperWasHeld = right;
+    return increase - decrease;
+  }
+
+  boolean togglePollenServoPressed() {
+    boolean held = operator.getButton(Button.Y);
+    boolean pressed = held && !pollenToggleWasHeld;
+    pollenToggleWasHeld = held;
+    return pressed;
+  }
+
+  /** Conserva la solicitud mientras el piloto sostiene el gatillo por encima del umbral. */
   void sampleFireTrigger() {
     boolean held = fireTriggerHeld();
     if (!held) fireTriggerArmed = true;
@@ -63,15 +85,16 @@ final class TeleOpControls {
     return fireRequested;
   }
 
+  String fireStatus() {
+    if (!fireTriggerArmed) return "Suelta LT para habilitar";
+    return fireRequested ? "Solicitud activa" : "Manten LT al 50% o mas";
+  }
+
+  double fireTriggerPosition() {
+    return shooterGamepad.left_trigger;
+  }
+
   private boolean fireTriggerHeld() {
-    return driverGamepad.left_trigger >= FIRE_TRIGGER_THRESHOLD;
-  }
-
-  boolean confirmTurretCenterPressed() {
-    return operator.getButton(Button.Y);
-  }
-
-  boolean toggleTrackingPressed() {
-    return operator.getButton(Button.RIGHT_BUMPER);
+    return fireTriggerPosition() >= FIRE_TRIGGER_THRESHOLD;
   }
 }

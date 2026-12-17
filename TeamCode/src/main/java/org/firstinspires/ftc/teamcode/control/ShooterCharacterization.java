@@ -2,13 +2,14 @@ package org.firstinspires.ftc.teamcode.control;
 
 import java.util.Locale;
 
-/** Samples describe the voltage applied during the preceding loop. */
+/** Estima kS y kV con voltajes y velocidades medidos a rueda libre. */
 public final class ShooterCharacterization {
+  private static final double SPEED_TOLERANCE_TICKS_PER_SECOND = 35.0 / 3;
   private final double ceiling;
   private final boolean encoderOnly;
   private final double[] speed = new double[5], volts = new double[5];
   private int level, count, movingWindows, lastTicks;
-  private double levelStart, windowStart, rpmSum, voltSum;
+  private double levelStart, windowStart, velocitySum, voltSum;
   private int samples;
   private double previousMean = Double.NaN;
   public double requested = 0.2, breakaway = Double.NaN;
@@ -23,15 +24,16 @@ public final class ShooterCharacterization {
     lastTicks = ticks;
   }
 
-  public void sample(double now, double rpm, int ticks, double applied) {
+  public void sample(double now, double velocity, int ticks, double applied) {
     if (done) return;
-    if (rpm < -25 || ticks - lastTicks < -2) {
+    if (velocity < -SPEED_TOLERANCE_TICKS_PER_SECOND || ticks - lastTicks < -2) {
       finish("Encoder invertido: revisar signo");
       return;
     }
+    // Sube el voltaje poco a poco hasta confirmar avance sostenido en el sentido esperado.
     if (Double.isNaN(breakaway)) {
       if (now - windowStart < 0.25) return;
-      movingWindows = ticks - lastTicks > 0 && rpm > 0 ? movingWindows + 1 : 0;
+      movingWindows = ticks - lastTicks > 0 && velocity > 0 ? movingWindows + 1 : 0;
       lastTicks = ticks;
       windowStart = now;
       if (movingWindows >= 2) {
@@ -44,19 +46,20 @@ public final class ShooterCharacterization {
       }
       return;
     }
+    // Descarta el nivel si el Hub no entrega el voltaje pedido o se agota el tiempo de medida.
     if (now - levelStart >= 4 || applied + 0.05 < requested) {
       nextLevel(now);
       return;
     }
-    rpmSum += rpm;
+    velocitySum += velocity;
     voltSum += applied;
     samples++;
     if (now - windowStart < 0.5) return;
-    double mean = rpmSum / samples;
-    if (mean > 0 && Math.abs(mean - previousMean) <= Math.max(25, 0.02 * mean)) {
-      double v = ShooterVelocityController.toTicksPerSecond(mean);
-      if (count == 0 || v > speed[count - 1] + 1) {
-        speed[count] = v;
+    // Acepta el punto cuando las medias de dos ventanas consecutivas confirman una velocidad estable.
+    double mean = velocitySum / samples;
+    if (mean > 0 && Math.abs(mean - previousMean) <= Math.max(SPEED_TOLERANCE_TICKS_PER_SECOND, 0.02 * mean)) {
+      if (count == 0 || mean > speed[count - 1] + 1) {
+        speed[count] = mean;
         volts[count++] = voltSum / samples;
       }
       nextLevel(now);
@@ -68,7 +71,7 @@ public final class ShooterCharacterization {
 
   private void clearWindow(double now) {
     windowStart = now;
-    rpmSum = voltSum = 0;
+    velocitySum = voltSum = 0;
     samples = 0;
   }
 
@@ -84,6 +87,7 @@ public final class ShooterCharacterization {
     clearWindow(now);
   }
 
+  /** Ajusta V = kS + kV × velocidad. El error RMS resume cuánto se alejan los puntos de la recta. */
   private void fit() {
     if (count < 3) {
       finish("Menos de tres velocidades estables");
@@ -110,8 +114,8 @@ public final class ShooterCharacterization {
 
   public String points() {
     StringBuilder result = new StringBuilder();
-    for (int i = 0; i < count; i++) result.append(String.format(Locale.ROOT, "%.0f RPM/%.2f V  ",
-        ShooterVelocityController.toRpm(speed[i]), volts[i]));
+    for (int i = 0; i < count; i++) result.append(String.format(Locale.ROOT, "%.1f ticks/s / %.2f V  ",
+        speed[i], volts[i]));
     return result.toString();
   }
 
