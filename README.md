@@ -32,18 +32,21 @@ En macOS o Linux usa `./gradlew` con las mismas tareas. La primera ejecución pu
 
 Selecciona **SolversLib: TeleOp Rojo** o **SolversLib: TeleOp Azul** según tu alianza. Coloca la torreta en su centro físico antes de **INIT** y mantén el chasis quieto mientras Pinpoint calibra. El código toma como cero la posición actual de la torreta y usa la pose inicial configurada en Panels.
 
-| Mando 1 | Acción |
-| --- | --- |
-| **LB** | Alterna la recolección con intake y transfer. |
-| **RB** | Alterna el giro manual del shooter para alcanzar la velocidad antes de disparar y mantenerla entre ráfagas. |
-| **Gatillo izquierdo ≥ 50 %** | Arranca el shooter si hace falta y solicita una ráfaga mientras lo sostienes. |
-| **B sostenida** | Cancela la ráfaga, cierra el tope e invierte intake y transfer tras el cierre. |
+| Mando | Control | Acción |
+| --- | --- | --- |
+| 1 | **Sticks** | Manejan el chasis. |
+| 1 | **RB / LB** | Suman / restan 2,5° por pulsación al apuntado de la torreta. |
+| 2 | **LB** | Alterna la recolección con intake y transfer. |
+| 2 | **RB** | Alterna entre la espera y la velocidad de disparo para mantenerla entre ráfagas. |
+| 2 | **LT ≥ 50 %** | Pide la velocidad de disparo y solicita una ráfaga mientras lo sostienes. |
+| 2 | **B sostenida** | Cancela la ráfaga, cierra el tope e invierte intake y transfer tras el cierre. |
+| 2 | **Y** | Alterna la posición del servo de polen. |
 
-1. **Espera de velocidad.** El objetivo inicial es **1160 ticks/s** (≈ **2486 RPM**). El tope requiere lecturas válidas del encoder y del voltaje del Hub, y una velocidad entre **1102 y 1218 ticks/s** (±5 %) durante **0,20 s**.
-2. **Permiso de apuntado.** La asistencia arranca activada con compensación de movimiento desactivada. La torreta sigue la CELL con cada pose válida si el objetivo está dentro de su recorrido. Para disparar, el chasis debe estar dentro de los límites de velocidad y giro y la torreta debe mantener un error de hasta **1°** durante **0,15 s**. Con `aimEnabled=false`, el piloto apunta con el chasis.
-3. **Apertura y alimentación.** El tope abre y el programa espera **0,20 s** antes de accionar intake y transfer. Al terminar la espera, vuelve a comprobar la velocidad. Al soltar el gatillo, corta la alimentación, cierra y deja **0,40 s** de recorrido para el cierre. Consulta **Disparo**, **Gatillo izquierdo**, **Apuntado**, **Shooter RPM actual / meta** y **Tope** en Driver Station.
+Desde **START**, el shooter gira en espera cerca de **500 ticks/s** en lazo abierto. Con LT sostenido, acelera hacia la consigna de disparo y, en cuanto tiene una consigna y lecturas válidas, el tope recibe la orden de apertura. Intake y transfer arrancan **0,20 s** después, ajustables con `topeOpenSeconds` en Panels. LT puede alimentar mientras la rueda acelera, la torreta corrige o el chasis se mueve. Al soltar LT se corta la alimentación, el tope cierra y la rueda vuelve a espera si RB está desactivado. El tiempo de cierre predeterminado es **0,40 s** antes de retomar la recogida o permitir la reversa.
 
-Si se pierde el permiso de disparo, intake y transfer paran y el tope cierra. Con LT sostenido, la ráfaga se reanuda cuando terminan el cierre y la reapertura y se recuperan el apuntado y las RPM. Un cambio de CELL exige volver a estabilizar el apuntado hacia la nueva CELL. La pausa por caída de velocidad está desactivada de inicio. Al activar `pauseFeedForRecovery`, la alimentación se pausa cuando el error supera ±6 % y se reanuda cuando la rueda vuelve a estabilizarse en la banda inicial. [Guía completa de TeleOp](docs/TELEOP_Y_DEPENDENCIAS.md#intake-transfer-shooter-y-tope)
+La consigna de disparo se calcula con la distancia a la CELL. Si la distancia falta o queda fuera del alcance de la curva, se usa el respaldo de **1160 ticks/s** (≈ **2486 RPM**), editable en Panels. El controlador usa ticks/s enteros para la consigna y la velocidad medida. Consulta **Disparo**, **LT mando 2**, **Apuntado**, **Ajuste torreta (mando 1)**, **Shooter actual / meta** y **Tope** en Driver Station. [Guía completa de TeleOp](docs/TELEOP_Y_DEPENDENCIAS.md#intake-transfer-shooter-y-tope)
+
+El indicador muestra rojo con el shooter apagado, amarillo en espera o fuera de la banda de disparo, azul dentro de la banda y morado desde la orden de apertura del tope. La banda usa `ShooterConfig.settlingBandPercent` (±3 % de inicio). Conecta el indicador a un puerto de servo libre del Hub y configúralo como **Servo** con el nombre `shooterLed`. [LED goBILDA 3118-0808-0002](https://www.gobilda.com/rgb-indicator-light-pwm-controlled/)
 
 ### Configuración en Panels
 
@@ -55,7 +58,7 @@ En el widget **Configurables**, busca los grupos de `PanelsConfig`.
 | `TurretConfig` | Motor del Hardware Map (`turretMotor`), inversión, encoder, relaciones, límites, tolerancia, potencia y asistencia. |
 | `OdometryAimConfig` | Pose de salida, offsets y sentido de los pods, X/Y de las cuatro CELL y margen para cambiar de lado. |
 
-La pose inicial predeterminada es `(6.5 in, 137.085 in, −90°)` en el marco de Pedro, con el robot en la esquina roja del lado de puntuación y el intake hacia el campo. Si arrancas en otra posición, ajusta la pose en Panels antes de **INIT**. Confirma que el `motorName` corresponde a la torreta y reinicia el OpMode para aplicar cambios de geometría, límites, asistencia o pose. Las ganancias del shooter y `positionKp`, `toleranceDegrees` y `maxPower` de la torreta se leen en ejecución. [Parámetros de torreta, Pinpoint y CELL](docs/TORRETA_INVESTIGACION.md#apuntado-con-pinpoint)
+La pose inicial predeterminada es `(35 in, 134.5 in, −90°)` en el marco de 141.5 in de Pedro Pathing Visualizer. En la salida roja, la referencia es la parte trasera del tren motriz contra la pared del lado de puntuación, con el intake hacia el público y la FLOWER a la izquierda. Si arrancas en otra posición, copia la pose del visualizador a Panels antes de **INIT**. Confirma que el `motorName` corresponde a la torreta y reinicia el OpMode para aplicar cambios de geometría, límites, asistencia o pose. Las ganancias del shooter y `positionKp`, `toleranceDegrees` y `maxPower` de la torreta se leen en ejecución. [Parámetros de torreta, Pinpoint y CELL](docs/TORRETA_INVESTIGACION.md#apuntado-con-pinpoint)
 
 ## Versiones del proyecto
 
